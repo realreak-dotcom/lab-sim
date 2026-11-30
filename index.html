@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
@@ -48,6 +48,17 @@ h3{font-size:12px;margin:10px 0 6px;color:#45525f}
 #canvasWrap{flex:1;display:flex;flex-direction:column;min-width:0}
 #right{width:262px;background:var(--panel);border-left:1px solid var(--border);overflow-y:auto;padding:10px;flex:none}
 .card{padding:10px;margin-bottom:10px;border:1px solid var(--border);border-radius:8px;background:#fff}
+/* 左侧功能区不同底色（便于区分） */
+.card-lab{background:#eff5ff;border-color:#cfdffa;border-left:3px solid #4c8df6}
+.card-tpl{background:#eff9f2;border-color:#cfe8d9;border-left:3px solid #3aa76d}
+.card-lib{background:#fff7ec;border-color:#f0ddc2;border-left:3px solid #e09a3c}
+.card-zone{background:#fef1f1;border-color:#f0d2d2;border-left:3px solid #d9534f}
+.card-lab h2,.card-tpl h2,.card-lib h2,.card-zone h2{border-bottom:1px solid rgba(15,23,42,.07);padding-bottom:6px}
+.card-lab h2{color:#1e4a9e}
+.card-tpl h2{color:#1c7a4b}
+.card-lib h2{color:#a5651a}
+.card-zone h2{color:#a63b3b}
+.card-lab .sub-block{background:rgba(255,255,255,.7);border:1px solid #dbe7fb;border-top:1px solid #dbe7fb;border-radius:8px;padding:8px;margin-top:10px}
 .field{margin-bottom:6px}
 .field>label{font-size:11px;color:var(--muted);margin-bottom:2px}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:6px}
@@ -263,7 +274,7 @@ body.right-hidden #right{display:none}
 <div id="main">
   <!-- ============ 左侧：实验室 + 设备库 + 禁止区 ============ -->
   <aside id="left">
-    <section class="card">
+    <section class="card card-lab">
       <h2>🧪 实验室管理</h2>
       <div class="field"><label>名称</label><input id="newLabName" placeholder="例如：理化分析室"></div>
       <div class="field"><label>分组（可选）</label><input id="newLabGroup" list="labGroupList" placeholder="如：教研楼 1 层 / 我的实验室"></div>
@@ -286,7 +297,7 @@ body.right-hidden #right{display:none}
         <p class="hint" id="labShapeHint"></p>
       </div>
     </section>
-    <section class="card">
+    <section class="card card-tpl">
       <h2>📋 布局模板</h2>
       <p class="hint">按房间实际布局（含设备位置）一键创建实验室。布局更新时：导出模板 JSON → 修改 → 导入即可生效（导入版存本机，可随时替换）。</p>
       <div id="tplList" class="list"></div>
@@ -295,12 +306,12 @@ body.right-hidden #right{display:none}
         <button id="btnTplImport">导入模板</button>
       </div>
     </section>
-    <section class="card">
+    <section class="card card-lib">
       <h2>🔌 设备库</h2>
       <p class="hint">点击「＋」添加到实验室中心（自动寻找空位）；按住条目可拖入场景任意位置。</p>
       <div id="libList"></div>
     </section>
-    <section class="card">
+    <section class="card card-zone">
       <h2>🚫 禁止摆放区</h2>
       <p class="hint">在画布工具栏切换到「绘制禁止区」模式后，在画布上按住拖画矩形。设备中心进入禁区会持续警示（软约束，不阻止摆放）。</p>
       <div id="zonesList" class="list"></div>
@@ -421,7 +432,7 @@ body.right-hidden #right{display:none}
  * ===================================================================== */
 
 /* ================= 常量 ================= */
-var APP_VERSION = '1.6.2';                 // 发版时请修改，并与钉钉群链接 ?v= 参数保持一致
+var APP_VERSION = '1.6.3';                 // 发版时请修改，并与钉钉群链接 ?v= 参数保持一致
 var BASE_SCALE = 60;                        // 100% 缩放时每米对应的像素
 var FLOOR_MARGIN = 32;                      // 画布内留白
 var FLOOR_BORDER = 3;                       // 地面边界墙线宽
@@ -2304,5 +2315,8 @@ init();
 </script>
 </body>
 </html>
+
+
+
 
 
