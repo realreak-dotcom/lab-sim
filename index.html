@@ -59,6 +59,13 @@ h3{font-size:12px;margin:10px 0 6px;color:#45525f}
 .lab-row{display:flex;align-items:center;justify-content:space-between;gap:6px;border:1px solid var(--border);border-radius:7px;padding:6px 8px;cursor:pointer}
 .lab-row:hover{background:#f6f8fb}
 .lab-row.active{background:#e8f0fe;border-color:var(--accent)}
+/* 实验室分组 */
+.lab-group-head{display:flex;align-items:center;gap:5px;margin:8px 0 4px;padding:3px 6px;border-radius:6px;background:#f0f3f7;color:#405060;font-size:11px;font-weight:600;cursor:pointer;user-select:none}
+.lab-group-head:hover{background:#e7ecf3}
+.lab-group-head .chev{font-size:9px;color:#7a8494;width:9px;display:inline-block}
+.lab-group-head .cnt{margin-left:auto;font-weight:400;color:#8b95a3}
+.lab-group-body{display:flex;flex-direction:column;gap:5px;margin-left:4px}
+.lab-group-body.hidden{display:none}
 .lab-row-main{display:flex;flex-direction:column;min-width:0}
 .lab-row-main b{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .lab-row-main span{font-size:10px;color:var(--muted)}
@@ -246,6 +253,7 @@ body.right-hidden #right{display:none}
     <section class="card">
       <h2>🧪 实验室管理</h2>
       <div class="field"><label>名称</label><input id="newLabName" placeholder="例如：理化分析室"></div>
+      <div class="field"><label>分组（可选）</label><input id="newLabGroup" list="labGroupList" placeholder="如：教研楼 1 层 / 我的实验室"></div>
       <div class="grid2">
         <div class="field"><label>宽度 (m)</label><input id="newLabW" type="number" min="1" max="100" step="0.5" value="8"></div>
         <div class="field"><label>深度 (m)</label><input id="newLabD" type="number" min="1" max="100" step="0.5" value="6"></div>
@@ -256,6 +264,7 @@ body.right-hidden #right{display:none}
       <div class="sub-block">
         <h3>当前实验室信息</h3>
         <div class="field"><label>名称</label><input id="labName"></div>
+        <div class="field"><label>分组</label><input id="labGroup" list="labGroupList" placeholder="如：教研楼 1 层 / 我的实验室"><datalist id="labGroupList"></datalist></div>
         <div class="grid2">
           <div class="field"><label>宽度 (m)</label><input id="labW" type="number" min="1" max="100" step="0.5"></div>
           <div class="field"><label>深度 (m)</label><input id="labD" type="number" min="1" max="100" step="0.5"></div>
@@ -398,7 +407,7 @@ body.right-hidden #right{display:none}
  * ===================================================================== */
 
 /* ================= 常量 ================= */
-var APP_VERSION = '1.4.0';                 // 发版时请修改，并与钉钉群链接 ?v= 参数保持一致
+var APP_VERSION = '1.5.0';                 // 发版时请修改，并与钉钉群链接 ?v= 参数保持一致
 var BASE_SCALE = 60;                        // 100% 缩放时每米对应的像素
 var FLOOR_MARGIN = 32;                      // 画布内留白
 var FLOOR_BORDER = 3;                       // 地面边界墙线宽
@@ -629,7 +638,7 @@ var versionsMap = {};        // labId -> [{version,updatedAt,data:{name,width,de
 var selection = null;        // {kind:'device'|'zone', id}
 var ui = {
   grid: true, snap: '0.1', rotSnap: false, mode: 'select',
-  zoom: 1, currentLabId: null, leftOpen: true, rightOpen: true, _inited: false
+  zoom: 1, currentLabId: null, leftOpen: true, rightOpen: true, _inited: false, collapsed: {}
 };
 var undoStack = [], redoStack = [];
 var overlapPairs = [], zoneWarnings = [], overlapIds = {}, zoneWarnIds = {};
@@ -638,6 +647,11 @@ var drag = null, libDrag = null;
 var lastUndoTag = null, lastUndoTime = 0;
 
 function currentLab() { return labs.filter(function (l) { return l.id === currentLabId; })[0] || labs[0]; }
+/* 由实验室名称推断分组：如「教研楼 1 层 105」→「教研楼 1 层」，无法识别则归入「我的实验室」 */
+function deriveLabGroup(name) {
+  var m = /^(.+?)\s*(\d+)\s*层/.exec(name || '');
+  return m ? m[1] + ' ' + m[2] + ' 层' : '我的实验室';
+}
 function devById(id) { return currentLab().devices.filter(function (d) { return d.id === id; })[0] || null; }
 function zoneById(id) { return currentLab().zones.filter(function (z) { return z.id === id; })[0] || null; }
 function selectedDevice() { return selection && selection.kind === 'device' ? devById(selection.id) : null; }
@@ -801,7 +815,7 @@ function redo() {
 function seedDefault() {
   var now = nowISO();
   var lab = {
-    id: uid(), name: '默认实验室', width: 8, depth: 6, version: 1, _maxVersion: 1, updatedAt: now,
+    id: uid(), name: '默认实验室', group: '我的实验室', width: 8, depth: 6, version: 1, _maxVersion: 1, updatedAt: now,
     devices: [
       { id: uid(), type: 'bench', name: '实验台', x: 2.5, y: 1.8, w: 1.8, d: 0.9, rot: 0, color: '#4C8DF6' },
       { id: uid(), type: 'cabinet', name: '试剂柜', x: 5.5, y: 3, w: 1.0, d: 0.5, rot: 90, color: '#9C7BD9' },
@@ -830,6 +844,7 @@ function loadAll() {
     l.depth = numIn(l.depth, 6, 1, 100);
     l.version = Math.max(1, l.version | 0);
     l._maxVersion = Math.max(l._maxVersion | 0, l.version);
+    if (typeof l.group !== 'string' || !l.group.trim()) l.group = deriveLabGroup(l.name);
   });
   currentLabId = labs.some(function (l) { return l.id === ui.currentLabId; }) ? ui.currentLabId : labs[0].id;
   ui.zoom = numIn(ui.zoom, 1, MIN_ZOOM, MAX_ZOOM);
@@ -899,6 +914,7 @@ function buildExport() {
     lab: {
       id: l.id, name: l.name, width: l.width, depth: l.depth,
       version: l.version, updatedAt: l.updatedAt,
+      group: l.group || '',
       shape: l.shape ? deepClone(l.shape) : null,
       devices: deepClone(l.devices),
       zones: deepClone(l.zones)
@@ -941,6 +957,7 @@ function normalizeImport(obj) {
     depth: numIn(src.depth, 6, 1, 100),
     version: Math.max(1, parseInt(src.version, 10) || 1),
     updatedAt: typeof src.updatedAt === 'string' ? src.updatedAt : nowISO(),
+    group: typeof src.group === 'string' && src.group.trim() ? src.group.trim() : '',
     shape: (src.shape && src.shape.type === 'sector') ? {
       type: 'sector',
       rIn: numIn(src.shape.rIn, 5, 0.5, 100),
@@ -970,6 +987,7 @@ function normalizeImport(obj) {
       });
     });
   }
+  if (!lab.group) lab.group = deriveLabGroup(lab.name);
   return lab;
 }
 function importAsNew(labData) {
@@ -1007,13 +1025,14 @@ function switchLab(id, silent) {
 }
 function createLab() {
   var name = el('newLabName').value.trim() || ('实验室 ' + (labs.length + 1));
+  var group = (el('newLabGroup') ? el('newLabGroup').value.trim() : '') || '我的实验室';
   var w = numIn(el('newLabW').value, 8, 1, 100);
   var d = numIn(el('newLabD').value, 6, 1, 100);
-  var lab = { id: uid(), name: name, width: w, depth: d, devices: [], zones: [], version: 1, _maxVersion: 1, updatedAt: nowISO() };
+  var lab = { id: uid(), name: name, group: group, width: w, depth: d, devices: [], zones: [], version: 1, _maxVersion: 1, updatedAt: nowISO() };
   labs.push(lab);
   switchLab(lab.id, true);
   saveAll();
-  toast('已创建实验室「' + name + '」（' + fmt(w) + 'm × ' + fmt(d) + 'm）');
+  toast('已创建实验室「' + name + '」（分组：' + group + '，' + fmt(w) + 'm × ' + fmt(d) + 'm）');
   el('newLabName').value = '';
 }
 /* 房间预设：直接按真实房间尺寸创建实验室 */
@@ -1021,7 +1040,7 @@ function createLabFromPreset(p) {
   var name = p[0] + ' ' + p[1] + ' 层 ' + p[2];
   var shape = (p[7] && p[7].type === 'sector') ? deepClone(p[7]) : null;
   var bb = shape ? sectorBBox(shape) : { w: p[4], d: p[5] };
-  var lab = { id: uid(), name: name, width: bb.w, depth: bb.d, shape: shape, devices: [], zones: [], version: 1, _maxVersion: 1, updatedAt: nowISO() };
+  var lab = { id: uid(), name: name, group: p[0] + ' ' + p[1] + ' 层', width: bb.w, depth: bb.d, shape: shape, devices: [], zones: [], version: 1, _maxVersion: 1, updatedAt: nowISO() };
   labs.push(lab);
   switchLab(lab.id, true);
   saveAll();
@@ -1127,7 +1146,7 @@ function renderTemplateList() {
 }
 function createLabFromTemplate(t) {
   var name = t.building + ' ' + t.floor + ' 层 ' + t.room + '（布局 ' + (t.version || '') + '）';
-  var lab = { id: uid(), name: name, width: numIn(t.width, 10, 1, 100), depth: numIn(t.depth, 8, 1, 100), devices: [], zones: [], version: 1, _maxVersion: 1, updatedAt: nowISO() };
+  var lab = { id: uid(), name: name, group: t.building + ' ' + t.floor + ' 层', width: numIn(t.width, 10, 1, 100), depth: numIn(t.depth, 8, 1, 100), devices: [], zones: [], version: 1, _maxVersion: 1, updatedAt: nowISO() };
   (t.devices || []).forEach(function (d) {
     lab.devices.push({
       id: uid(), type: d.type || 'custom', name: d.name || '设备',
@@ -1194,10 +1213,11 @@ function deleteLab(id) {
 function applyLabEdit() {
   var l = currentLab();
   var name = el('labName').value.trim() || l.name;
+  var group = el('labGroup') ? (el('labGroup').value.trim() || '我的实验室') : (l.group || '我的实验室');
   var w = numIn(el('labW').value, l.width, 1, 100);
   var d = numIn(el('labD').value, l.depth, 1, 100);
   pushUndo('lab-edit');
-  l.name = name; l.width = w; l.depth = d;
+  l.name = name; l.group = group; l.width = w; l.depth = d;
   l.devices.forEach(function (dev) { clampDevice(dev, l); });
   l.zones.forEach(function (z) { clampZone(z, l); });
   recalc(); renderAll(); markDirty();
@@ -1295,17 +1315,45 @@ function renderToolbar() {
 function renderLabsList() {
   var box = el('labsList');
   if (!labs.length) { box.innerHTML = ''; return; }
-  box.innerHTML = labs.map(function (l) {
-    var cls = 'lab-row' + (l.id === currentLabId ? ' active' : '');
-    return '<div class="' + cls + '" data-lid="' + l.id + '">' +
-      '<div class="lab-row-main"><b>' + escapeHtml(l.name) + '</b>' +
-      '<span>' + fmt(l.width) + 'm × ' + fmt(l.depth) + 'm · v' + l.version + ' · ' + l.devices.length + ' 设备</span></div>' +
-      '<button class="mini-del" data-ldel="' + l.id + '" title="删除实验室">×</button></div>';
-  }).join('');
+  var groups = {}, order = [];
+  labs.forEach(function (l) {
+    var g = l.group || '未分组';
+    if (!groups[g]) { groups[g] = []; order.push(g); }
+    groups[g].push(l);
+  });
+  var html = '';
+  order.forEach(function (g) {
+    var collapsed = !!(ui.collapsed && ui.collapsed[g]);
+    html += '<div class="lab-group-head" data-group="' + escapeHtml(g) + '" title="点击展开/折叠分组"><span class="chev">' + (collapsed ? '▶' : '▼') + '</span>' + escapeHtml(g) + '<span class="cnt">' + groups[g].length + '</span></div>';
+    html += '<div class="lab-group-body' + (collapsed ? ' hidden' : '') + '">';
+    groups[g].forEach(function (l) {
+      var cls = 'lab-row' + (l.id === currentLabId ? ' active' : '');
+      html += '<div class="' + cls + '" data-lid="' + l.id + '">' +
+        '<div class="lab-row-main"><b>' + escapeHtml(l.name) + '</b>' +
+        '<span>' + fmt(l.width) + 'm × ' + fmt(l.depth) + 'm · v' + l.version + ' · ' + l.devices.length + ' 设备</span></div>' +
+        '<button class="mini-del" data-ldel="' + l.id + '" title="删除实验室">×</button></div>';
+    });
+    html += '</div>';
+  });
+  box.innerHTML = html;
+  box.querySelectorAll('.lab-group-head').forEach(function (h) {
+    h.addEventListener('click', function () {
+      var g = h.dataset.group;
+      if (!ui.collapsed) ui.collapsed = {};
+      ui.collapsed[g] = !ui.collapsed[g];
+      renderLabsList();
+      saveAll();
+    });
+  });
   var l = currentLab();
   el('labName').value = l ? l.name : '';
   el('labW').value = l ? fmt(l.width) : '';
   el('labD').value = l ? fmt(l.depth) : '';
+  if (el('labGroup')) el('labGroup').value = l ? (l.group || '') : '';
+  var dl = el('labGroupList');
+  if (dl) {
+    dl.innerHTML = order.map(function (g) { return '<option value="' + escapeHtml(g) + '">'; }).join('');
+  }
   var hint = el('labShapeHint');
   if (hint) {
     if (l && l.shape && l.shape.type === 'sector') {
@@ -1846,6 +1894,7 @@ function openHelpModal() {
     '<li>布局数据保存在本机浏览器的 localStorage 中，按「设备 + 域名」隔离，不会跨设备同步；换设备请用「导出 JSON / 导入 JSON」迁移。</li>' +
     '<li>「房间预设库」收录《集成电路学院公房面积地图》中的 ' + ROOM_PRESETS.length + ' 个房间（教研楼 / 图书馆楼 / 光电所楼），尺寸按图纸面积与比例推算；教研楼一层 104/105 为合并后的现行实验室。</li>' +
     '<li>「布局模板」按《105/104/107 房间布局图》生成：一键创建带设备位置的实验室。布局有更新时：导出模板 JSON → 修改 → 导入，导入版保存在本机浏览器。</li>' +
+    '<li>实验室列表支持分组：从房间预设 / 布局模板创建的实验室会按「楼栋 + 楼层」自动归组；可在「当前实验室信息 → 分组」手动修改，点分组标题可折叠 / 展开。</li>' +
     '<li>自动保存每 0.5 秒落盘一次；「保存为新版本」创建不可变快照，每个实验室保留最近 ' + VERSION_LIMIT + ' 个。</li>' +
     '<li>碰撞检测使用旋转矩形 SAT 算法；禁止摆放区按设备中心点判定，均为软约束（警示但不阻止摆放）。</li></ul>';
   openModal('帮助 — 实验室设备 2D 摆放模拟器', body, [{ label: '关闭', onClick: function () { } }]);
