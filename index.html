@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
@@ -92,7 +92,7 @@ h3{font-size:12px;margin:10px 0 6px;color:#45525f}
 .zone-row-info b{font-size:12px;color:#b23b3e}
 .zone-row-info span{font-size:10px;color:var(--muted)}
 
-/* ================= 房间预设库 ================= */
+/* ================= 原始图纸 ================= */
 .room-preset-list{max-height:52vh;overflow:auto;padding-right:2px}
 .room-group{margin-bottom:6px}
 .room-group h4{font-size:12px;margin:8px 0 5px;color:#3c4a58;position:sticky;top:0;background:#fff;padding:2px 0;z-index:1;border-bottom:1px solid var(--border)}
@@ -139,6 +139,9 @@ h3{font-size:12px;margin:10px 0 6px;color:#45525f}
 .sector-svg{position:absolute;left:0;top:0;pointer-events:none}
 .sector-mask{fill:rgba(15,23,42,.16)}
 .sector-line{fill:rgba(255,255,255,.45);stroke:#2f6fed;stroke-width:2;stroke-dasharray:7 5}
+/* 结构柱（预设带入，不可拖动） */
+.column{position:absolute;background:#8d99a6;border:1px solid #57606c;pointer-events:none;z-index:1;box-shadow:inset 0 0 0 1px rgba(255,255,255,.25)}
+.column::after{content:'';position:absolute;inset:18%;border:1px dashed rgba(255,255,255,.55)}
 
 /* 设备 */
 .dev{position:absolute;cursor:move;border:2px solid rgba(20,35,60,.3);border-radius:3px;box-shadow:0 1px 3px rgba(0,0,0,.18);touch-action:none}
@@ -259,7 +262,7 @@ body.right-hidden #right{display:none}
         <div class="field"><label>深度 (m)</label><input id="newLabD" type="number" min="1" max="100" step="0.5" value="6"></div>
       </div>
       <button id="btnCreateLab" class="primary w100">＋ 创建实验室</button>
-      <button id="btnRoomPresets" class="w100" style="margin-top:6px">🏠 从房间预设创建实验室</button>
+      <button id="btnRoomPresets" class="w100" style="margin-top:6px">📄 从原始图纸创建实验室</button>
       <div id="labsList" class="list"></div>
       <div class="sub-block">
         <h3>当前实验室信息</h3>
@@ -407,7 +410,7 @@ body.right-hidden #right{display:none}
  * ===================================================================== */
 
 /* ================= 常量 ================= */
-var APP_VERSION = '1.5.1';                 // 发版时请修改，并与钉钉群链接 ?v= 参数保持一致
+var APP_VERSION = '1.6.0';                 // 发版时请修改，并与钉钉群链接 ?v= 参数保持一致
 var BASE_SCALE = 60;                        // 100% 缩放时每米对应的像素
 var FLOOR_MARGIN = 32;                      // 画布内留白
 var FLOOR_BORDER = 3;                       // 地面边界墙线宽
@@ -567,15 +570,15 @@ var ROOM_PRESETS = [
   ['教研楼', 1, '105（现行·101-103+105合并）', 76.56, 11.6, 6.6, '微电子学院'],
   ['教研楼', 1, '107（新布局·原107-109区）', 100.98, 15.3, 6.6, '微电子学院'],
   ['教研楼', 1, '104（现行·102-104）', 57.18, 8.0, 7.15, '微电子学院'],
-  ['图书馆楼', 1, '001（环扇·44.3㎡）', 44.3, 8.63, 6.28, '微电子学院', { type: 'sector', rIn: 10.0, rOut: 16.28, deg: 30.76 }],
-  ['图书馆楼', 1, '002（环扇·44.3㎡）', 44.3, 9.06, 5.89, '微电子学院', { type: 'sector', rIn: 10.39, rOut: 16.28, deg: 32.32 }]
+  ['图书馆楼', 1, '001（环扇·44.3㎡）', 44.3, 8.63, 6.28, '微电子学院', { type: 'sector', rIn: 10.0, rOut: 16.28, deg: 30.76 }, [{ r: 10.70, a: 0, w: 0.65, d: 0.65 }, { r: 16.20, a: 0, w: 0.65, d: 0.65 }]],
+  ['图书馆楼', 1, '002（环扇·44.3㎡）', 44.3, 9.06, 5.89, '微电子学院', { type: 'sector', rIn: 10.39, rOut: 16.28, deg: 32.32 }, [{ r: 10.70, a: 0, w: 0.65, d: 0.65 }, { r: 16.20, a: 0, w: 0.65, d: 0.65 }]]
 ];
 
 /* 布局模板：房间实际布局（含设备位置，单位米，坐标相对房间左上角）
  * 来源：《教研楼105 104 107房间布局图导入dsh.pptx》（105 v3 / 104 新 / 107 新）
  * 更新方式：改这份数据或在页面「布局模板」中导出 JSON、修改后导入（导入版保存在浏览器 localStorage） */
 var LAYOUT_TEMPLATES = [
-  {building:'教研楼', floor:1, room:'105', version:'v3', width:11.6, depth:6.6, devices:[
+  {building:'教研楼', floor:1, room:'105', version:'v3', width:11.6, depth:6.6, columns:[{x:0.3,y:0.3,w:0.6,d:0.6},{x:11.3,y:0.3,w:0.6,d:0.6},{x:0.3,y:6.3,w:0.6,d:0.6},{x:11.3,y:6.3,w:0.6,d:0.6}], devices:[
     {name:"Lakeshore",type:'custom',x:9.75,y:1.41,w:3.6,d:2.5,rot:0,color:'#F2A33C'}, {name:"电脑桌",type:'custom',x:0.39,y:2.27,w:0.85,d:0.4,rot:0,color:'#4C8DF6'}, {name:"铁柜",type:'custom',x:8.6,y:5.19,w:0.9,d:0.4,rot:0,color:'#9C7BD9'},
     {name:"铁柜",type:'custom',x:8.6,y:6.1,w:0.9,d:0.4,rot:0,color:'#9C7BD9'}, {name:"光台4K",type:'custom',x:11.22,y:5.23,w:0.6,d:0.8,rot:0,color:'#F2A33C'}, {name:"水冷4k",type:'custom',x:11.22,y:5.99,w:0.6,d:0.6,rot:0,color:'#F2A33C'},
     {name:"桌4k压",type:'custom',x:11.22,y:4.31,w:1.0,d:0.6,rot:0,color:'#4C8DF6'}, {name:"铁柜",type:'custom',x:8.46,y:0.36,w:0.9,d:0.4,rot:0,color:'#9C7BD9'}, {name:"实验台",type:'custom',x:7.52,y:0.92,w:1.4,d:0.7,rot:0,color:'#4C8DF6'},
@@ -583,14 +586,14 @@ var LAYOUT_TEMPLATES = [
     {name:"机柜 张嘉炜(新）",type:'custom',x:5.88,y:4.05,w:0.95,d:0.6,rot:0,color:'#9C7BD9'}, {name:"机柜 张嘉炜(新）",type:'custom',x:11.08,y:3.5,w:0.95,d:0.6,rot:0,color:'#9C7BD9'}, {name:"冯华钰 （8寸DUV-PL谱）",type:'custom',x:2.24,y:5.58,w:1.0,d:2.0,rot:0,color:'#8D99A6'},
     {name:"铁柜",type:'custom',x:2.03,y:4.12,w:0.9,d:0.4,rot:0,color:'#9C7BD9'}, {name:"铁柜",type:'custom',x:2.45,y:4.12,w:0.9,d:0.4,rot:0,color:'#9C7BD9'}
   ]},
-  {building:'教研楼', floor:1, room:'107', version:'新', width:15.3, depth:6.6, devices:[
+  {building:'教研楼', floor:1, room:'107', version:'新', width:15.3, depth:6.6, columns:[{x:0.3,y:0.3,w:0.6,d:0.6},{x:15.0,y:0.3,w:0.6,d:0.6},{x:0.3,y:6.3,w:0.6,d:0.6},{x:15.0,y:6.3,w:0.6,d:0.6}], devices:[
     {name:"张敏铁电",type:'custom',x:12.46,y:6.32,w:0.6,d:1.28,rot:0,color:'#F2A33C'}, {name:"张敏 磨抛机2",type:'custom',x:2.34,y:0.8,w:0.75,d:1.5,rot:0,color:'#F2A33C'}, {name:"张敏 充放电、喷金仪",type:'custom',x:10.98,y:6.22,w:0.8,d:1.5,rot:0,color:'#F2A33C'},
     {name:"配电箱",type:'custom',x:0.51,y:1.89,w:0.85,d:1.2,rot:0,color:'#F2A33C'}, {name:"张敏 天平",type:'custom',x:2.34,y:2.33,w:0.75,d:1.5,rot:0,color:'#F2A33C'}, {name:"张敏 流延机",type:'custom',x:5.21,y:1.48,w:2.8,d:0.86,rot:0,color:'#F2A33C'},
     {name:"张敏 印叠机",type:'custom',x:5.29,y:3.95,w:2.0,d:1.0,rot:0,color:'#F2A33C'}, {name:"小通风橱",type:'custom',x:4.19,y:0.65,w:0.85,d:1.2,rot:0,color:'#F2A33C'}, {name:"张敏 磨抛机1",type:'custom',x:4.19,y:1.87,w:0.85,d:1.2,rot:0,color:'#F2A33C'},
     {name:"张敏 颜卓程 炉子*4+烘箱1+烘箱2",type:'custom',x:9.13,y:6.22,w:0.8,d:2.0,rot:0,color:'#F2A33C'}, {name:"颜卓程 离心机*2",type:'custom',x:8.53,y:4.12,w:0.75,d:1.2,rot:0,color:'#F2A33C'}, {name:"空调",type:'custom',x:0.45,y:0.45,w:0.8,d:0.8,rot:0,color:'#F2A33C'},
     {name:"手套箱",type:'custom',x:9.58,y:1.06,w:1.0,d:1.0,rot:0,color:'#F2A33C'}
   ]},
-  {building:'教研楼', floor:1, room:'104', version:'新', width:8.0, depth:7.15, devices:[
+  {building:'教研楼', floor:1, room:'104', version:'新', width:8.0, depth:7.15, columns:[{x:0.3,y:0.3,w:0.6,d:0.6},{x:7.7,y:0.3,w:0.6,d:0.6},{x:0.3,y:6.85,w:0.6,d:0.6},{x:7.7,y:6.85,w:0.6,d:0.6}], devices:[
     {name:"探针台（颜））",type:'custom',x:0.72,y:3.62,w:0.93,d:1.07,rot:0,color:'#F2A33C'}, {name:"电学测试系统（颜）",type:'custom',x:0.64,y:2.38,w:1.23,d:0.89,rot:0,color:'#F2A33C'}, {name:"液氮（颜）",type:'custom',x:0.66,y:1.16,w:0.77,d:0.89,rot:0,color:'#F2A33C'},
     {name:"力学测试系统（颜）",type:'custom',x:0.62,y:4.88,w:1.23,d:0.89,rot:0,color:'#F2A33C'}, {name:"柜颜",type:'custom',x:0.4,y:5.98,w:0.31,d:0.75,rot:0,color:'#9C7BD9'}, {name:"王天宇",type:'custom',x:2.77,y:1.03,w:1.36,d:0.72,rot:0,color:'#F2A33C'},
     {name:"实验台印刷 （辛倩）",type:'custom',x:2.43,y:3.78,w:1.35,d:0.78,rot:0,color:'#4C8DF6'}, {name:"实验台（网）",type:'custom',x:6.36,y:2.96,w:1.36,d:0.74,rot:0,color:'#4C8DF6'}, {name:"郭启凯：高低温探针台",type:'custom',x:7.36,y:4.94,w:0.69,d:1.29,rot:0,color:'#F2A33C'},
@@ -916,6 +919,7 @@ function buildExport() {
       version: l.version, updatedAt: l.updatedAt,
       group: l.group || '',
       shape: l.shape ? deepClone(l.shape) : null,
+      columns: deepClone(l.columns || []),
       devices: deepClone(l.devices),
       zones: deepClone(l.zones)
     }
@@ -988,6 +992,11 @@ function normalizeImport(obj) {
     });
   }
   if (!lab.group) lab.group = deriveLabGroup(lab.name);
+  if (Array.isArray(src.columns)) {
+    lab.columns = src.columns.filter(function (c) { return c && typeof c.x === 'number' && typeof c.y === 'number'; }).map(function (c) {
+      return { x: numIn(c.x, 0, 0, lab.width), y: numIn(c.y, 0, 0, lab.depth), w: numIn(c.w, 0.6, 0.2, 3), d: numIn(c.d, 0.6, 0.2, 3) };
+    });
+  }
   return lab;
 }
 function importAsNew(labData) {
@@ -1040,12 +1049,23 @@ function createLabFromPreset(p) {
   var name = p[0] + ' ' + p[1] + ' 层 ' + p[2];
   var shape = (p[7] && p[7].type === 'sector') ? deepClone(p[7]) : null;
   var bb = shape ? sectorBBox(shape) : { w: p[4], d: p[5] };
-  var lab = { id: uid(), name: name, group: p[0] + ' ' + p[1] + ' 层', width: bb.w, depth: bb.d, shape: shape, devices: [], zones: [], version: 1, _maxVersion: 1, updatedAt: nowISO() };
+  var cols = [];
+  (p[8] || []).forEach(function (c) {
+    if (typeof c.r === 'number' && shape) {
+      // 环扇房间柱子用极坐标（r=到大圆厅圆心距离，a=相对房间中线角度）
+      var rad = (c.a || 0) * Math.PI / 180;
+      var cx0 = bb.w / 2, cy0 = bb.d + shape.rIn;
+      cols.push({ x: cx0 + c.r * Math.sin(rad), y: cy0 - c.r * Math.cos(rad), w: c.w || 0.65, d: c.d || 0.65 });
+    } else if (typeof c.x === 'number' && typeof c.y === 'number') {
+      cols.push({ x: c.x, y: c.y, w: c.w || 0.6, d: c.d || 0.6 });
+    }
+  });
+  var lab = { id: uid(), name: name, group: p[0] + ' ' + p[1] + ' 层', width: bb.w, depth: bb.d, shape: shape, columns: cols, devices: [], zones: [], version: 1, _maxVersion: 1, updatedAt: nowISO() };
   labs.push(lab);
   switchLab(lab.id, true);
   saveAll();
   var shapeTip = shape ? '（环形扇形房间，外接矩形 ' + fmt(bb.w) + '×' + fmt(bb.d) + 'm）' : '';
-  toast('已创建实验室「' + name + '」：' + fmt(p[4]) + 'm × ' + fmt(p[5]) + 'm（' + fmt(p[3]) + '㎡）' + shapeTip);
+  toast('已创建实验室「' + name + '」：' + fmt(p[4]) + 'm × ' + fmt(p[5]) + 'm（' + fmt(p[3]) + '㎡）' + shapeTip + (cols.length ? '，含 ' + cols.length + ' 根结构柱' : ''));
 }
 function renderRoomPresetList(keyword) {
   var box = el('roomPresetList');
@@ -1072,9 +1092,10 @@ function renderRoomPresetList(keyword) {
     rooms.forEach(function (p) {
       var idx = ROOM_PRESETS.indexOf(p);
       var cur = p[2].indexOf('现行') >= 0;
+      var colCnt = (p[8] && p[8].length) ? p[8].length : 0;
       html += '<div class="room-item' + (cur ? ' cur' : '') + '">' +
         '<div class="room-item-main"><b>' + escapeHtml(p[2]) + '</b>' +
-        '<span>' + fmt(p[3]) + ' ㎡ · ' + fmt(p[4]) + '×' + fmt(p[5]) + ' m · ' + escapeHtml(p[6]) + '</span></div>' +
+        '<span>' + fmt(p[3]) + ' ㎡ · ' + fmt(p[4]) + '×' + fmt(p[5]) + ' m · ' + escapeHtml(p[6]) + (colCnt ? ' · ' + colCnt + ' 柱' : '') + '</span></div>' +
         '<button data-room="' + idx + '">创建</button></div>';
     });
     html += '</div></div>';
@@ -1089,11 +1110,11 @@ function renderRoomPresetList(keyword) {
 }
 function openRoomPresetsModal() {
   var body = '<p class="hint">共 <b>' + ROOM_PRESETS.length + '</b> 个房间（按楼栋/楼层分组，蓝色为现行 104/105 实验室）。' +
-    '尺寸由图纸面积与图纸比例推算（四舍五入到 0.05m），创建后可在「当前实验室信息」中微调。' +
+    '尺寸来自原始图纸（图纸面积/轴线尺寸推算，四舍五入到 0.05m），部分房间会带入结构柱；创建后可在「当前实验室信息」中微调。' +
     '点击「创建」会新建对应尺寸的实验室，命名规则为「楼栋 + 楼层 + 房间号」。</p>' +
     '<div class="field"><input id="roomSearch" placeholder="搜索房间号 / 楼栋（如 105、327、图书馆楼）"></div>' +
     '<div id="roomPresetList" class="room-preset-list"></div>';
-  openModal('🏠 房间预设库 — 集成电路学院公房面积地图', body, [{ label: '关闭', onClick: function () { } }]);
+  openModal('📄 原始图纸 — 集成电路学院公房面积地图', body, [{ label: '关闭', onClick: function () { } }]);
   el('roomSearch').addEventListener('input', function () { renderRoomPresetList(el('roomSearch').value); });
   renderRoomPresetList('');
 }
@@ -1146,7 +1167,10 @@ function renderTemplateList() {
 }
 function createLabFromTemplate(t) {
   var name = t.building + ' ' + t.floor + ' 层 ' + t.room + '（布局 ' + (t.version || '') + '）';
-  var lab = { id: uid(), name: name, group: t.building + ' ' + t.floor + ' 层', width: numIn(t.width, 10, 1, 100), depth: numIn(t.depth, 8, 1, 100), devices: [], zones: [], version: 1, _maxVersion: 1, updatedAt: nowISO() };
+  var cols = (t.columns || []).map(function (c) {
+    return { x: numIn(c.x, 0, 0, t.width), y: numIn(c.y, 0, 0, t.depth), w: numIn(c.w, 0.6, 0.2, 3), d: numIn(c.d, 0.6, 0.2, 3) };
+  });
+  var lab = { id: uid(), name: name, group: t.building + ' ' + t.floor + ' 层', width: numIn(t.width, 10, 1, 100), depth: numIn(t.depth, 8, 1, 100), shape: null, columns: cols, devices: [], zones: [], version: 1, _maxVersion: 1, updatedAt: nowISO() };
   (t.devices || []).forEach(function (d) {
     lab.devices.push({
       id: uid(), type: d.type || 'custom', name: d.name || '设备',
@@ -1438,6 +1462,9 @@ function renderCanvas() {
       '<path class="sector-mask" d="' + maskD + '" fill-rule="evenodd"></path>' +
       '<path class="sector-line" d="' + sectorD + '"></path></svg>';
   }
+  (lab.columns || []).forEach(function (c) {
+    html += '<div class="column" title="结构柱" style="left:' + fmt((c.x - c.w / 2) * s) + 'px;top:' + fmt((c.y - c.d / 2) * s) + 'px;width:' + fmt(c.w * s) + 'px;height:' + fmt(c.d * s) + 'px;"></div>';
+  });
   lab.zones.forEach(function (z) {
     html += '<div class="zone' + (selZone(z.id) ? ' sel' : '') + '" data-kind="zone" data-id="' + z.id + '"' +
       ' style="left:' + fmt(z.x * s) + 'px;top:' + fmt(z.y * s) + 'px;width:' + fmt(z.w * s) + 'px;height:' + fmt(z.d * s) + 'px;">' +
@@ -1892,9 +1919,9 @@ function openHelpModal() {
     '<ul class="tips">' +
     '<li>页面版本：App v' + APP_VERSION + (DEPLOY_V ? '（部署 ?v=' + escapeHtml(DEPLOY_V) + '）' : '') + '。发版时请同时修改文件内 <kbd>APP_VERSION</kbd> 与群链接 <kbd>?v=</kbd> 参数以避开缓存。</li>' +
     '<li>布局数据保存在本机浏览器的 localStorage 中，按「设备 + 域名」隔离，不会跨设备同步；换设备请用「导出 JSON / 导入 JSON」迁移。</li>' +
-    '<li>「房间预设库」收录《集成电路学院公房面积地图》中的 ' + ROOM_PRESETS.length + ' 个房间（教研楼 / 图书馆楼 / 光电所楼），尺寸按图纸面积与比例推算；教研楼一层 104/105 为合并后的现行实验室。</li>' +
-    '<li>「布局模板」按《105/104/107 房间布局图》生成：一键创建带设备位置的实验室。布局有更新时：导出模板 JSON → 修改 → 导入，导入版保存在本机浏览器。</li>' +
-    '<li>实验室列表支持分组：从房间预设 / 布局模板创建的实验室会按「楼栋 + 楼层」自动归组；可在「当前实验室信息 → 分组」手动修改，点分组标题可折叠 / 展开。</li>' +
+    '<li>「原始图纸」收录《集成电路学院公房面积地图》中的 ' + ROOM_PRESETS.length + ' 个房间（教研楼 / 图书馆楼 / 光电所楼），尺寸按图纸面积与比例推算；教研楼一层 104/105 为合并后的现行实验室。</li>' +
+    '<li>「布局模板」按《105/104/107 房间布局图》生成：一键创建带设备位置与结构柱的实验室。布局有更新时：导出模板 JSON → 修改 → 导入，导入版保存在本机浏览器。</li>' +
+    '<li>实验室列表支持分组：从原始图纸 / 布局模板创建的实验室会按「楼栋 + 楼层」自动归组；可在「当前实验室信息 → 分组」手动修改，点分组标题可折叠 / 展开。</li>' +
     '<li>自动保存每 0.5 秒落盘一次；「保存为新版本」创建不可变快照，每个实验室保留最近 ' + VERSION_LIMIT + ' 个。</li>' +
     '<li>碰撞检测使用旋转矩形 SAT 算法；禁止摆放区按设备中心点判定，均为软约束（警示但不阻止摆放）。</li></ul>';
   openModal('帮助 — 实验室设备 2D 摆放模拟器', body, [{ label: '关闭', onClick: function () { } }]);
@@ -2156,3 +2183,5 @@ init();
 </script>
 </body>
 </html>
+
+
