@@ -71,6 +71,16 @@ h3{font-size:12px;margin:10px 0 6px;color:#45525f}
 .lab-row-main span{font-size:10px;color:var(--muted)}
 .mini-del{border:none;background:none;color:#b8c0cc;font-size:14px;padding:0 4px;line-height:1}
 .mini-del:hover{color:var(--danger);background:none}
+/* 实验室行「更多」按钮 + 弹出菜单 */
+.lab-more{border:none;background:#eef2f7;border-radius:6px;color:#5c6a7a;font-size:15px;line-height:1;padding:3px 7px 5px;cursor:pointer;flex:none}
+.lab-more:hover{background:#e1e8f1;color:var(--accent)}
+.ctx-menu{position:fixed;z-index:1200;background:#fff;border:1px solid var(--border);border-radius:9px;box-shadow:0 10px 28px rgba(15,23,42,.18);padding:4px;min-width:180px}
+.ctx-menu[hidden]{display:none}
+.ctx-menu button{display:block;width:100%;text-align:left;border:none;background:none;padding:7px 10px;border-radius:6px;font-size:12px;color:var(--text);cursor:pointer;white-space:nowrap}
+.ctx-menu button:hover{background:#f2f6fc}
+.ctx-menu button.danger{color:var(--danger)}
+.ctx-menu button.danger:hover{background:#fdecec}
+.ctx-menu button:disabled{color:#b8c0cc;cursor:not-allowed;background:none}
 
 /* 设备库 */
 .lib-row{display:flex;align-items:center;gap:8px;border:1px solid var(--border);border-radius:8px;padding:6px 8px;margin-bottom:6px;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
@@ -398,6 +408,7 @@ body.right-hidden #right{display:none}
 
 <div id="toast"></div>
 <div id="modalRoot"></div>
+<div id="labMenu" class="ctx-menu" hidden></div>
 <input type="file" id="fileInput" accept=".json,application/json" hidden>
 <input type="file" id="fileTplInput" accept=".json,application/json" hidden>
 
@@ -410,7 +421,7 @@ body.right-hidden #right{display:none}
  * ===================================================================== */
 
 /* ================= 常量 ================= */
-var APP_VERSION = '1.6.1';                 // 发版时请修改，并与钉钉群链接 ?v= 参数保持一致
+var APP_VERSION = '1.6.2';                 // 发版时请修改，并与钉钉群链接 ?v= 参数保持一致
 var BASE_SCALE = 60;                        // 100% 缩放时每米对应的像素
 var FLOOR_MARGIN = 32;                      // 画布内留白
 var FLOOR_BORDER = 3;                       // 地面边界墙线宽
@@ -789,7 +800,25 @@ function pushUndo(tag) {
   lastUndoTag = tag; lastUndoTime = now;
   el('btnUndo').disabled = false; el('btnRedo').disabled = true;
 }
+/* 整库快照：用于创建 / 删除 / 导入实验室（可撤销） */
+function pushUndoAll(tag) {
+  undoStack.push({ kind: 'all', labs: deepClone(labs), versions: deepClone(versionsMap), currentLabId: currentLabId });
+  if (undoStack.length > UNDO_LIMIT) undoStack.shift();
+  redoStack.length = 0;
+  lastUndoTag = tag; lastUndoTime = Date.now();
+  el('btnUndo').disabled = false; el('btnRedo').disabled = true;
+}
+function snapshotAll() {
+  return { kind: 'all', labs: deepClone(labs), versions: deepClone(versionsMap), currentLabId: currentLabId };
+}
 function applySnap(s) {
+  if (s.kind === 'all') {
+    labs = deepClone(s.labs);
+    versionsMap = deepClone(s.versions) || {};
+    currentLabId = labs.some(function (l) { return l.id === s.currentLabId; }) ? s.currentLabId : labs[0].id;
+    select(null);
+    return;
+  }
   if (currentLabId !== s.labId) switchLab(s.labId, true);
   var l = currentLab();
   l.name = s.name; l.width = s.width; l.depth = s.depth;
@@ -799,16 +828,18 @@ function applySnap(s) {
 }
 function undo() {
   if (!undoStack.length) { toast('没有可撤销的操作'); return; }
-  redoStack.push(snapshotCurrentLab());
-  applySnap(undoStack.pop());
+  var s = undoStack.pop();
+  redoStack.push(s.kind === 'all' ? snapshotAll() : snapshotCurrentLab());
+  applySnap(s);
   el('btnRedo').disabled = false;
   recalc(); renderAll(); markDirty();
   toast('已撤销');
 }
 function redo() {
   if (!redoStack.length) { toast('没有可重做的操作'); return; }
-  undoStack.push(snapshotCurrentLab());
-  applySnap(redoStack.pop());
+  var s = redoStack.pop();
+  undoStack.push(s.kind === 'all' ? snapshotAll() : snapshotCurrentLab());
+  applySnap(s);
   el('btnRedo').disabled = !redoStack.length;
   recalc(); renderAll(); markDirty();
   toast('已重做');
@@ -1000,7 +1031,7 @@ function normalizeImport(obj) {
   return lab;
 }
 function importAsNew(labData) {
-  pushUndo('import');
+  pushUndoAll('import');
   labData.id = uid();
   labData._maxVersion = labData.version;
   labData.updatedAt = nowISO();
@@ -1037,6 +1068,7 @@ function createLab() {
   var group = (el('newLabGroup') ? el('newLabGroup').value.trim() : '') || '我的实验室';
   var w = numIn(el('newLabW').value, 8, 1, 100);
   var d = numIn(el('newLabD').value, 6, 1, 100);
+  pushUndoAll('lab-create');
   var lab = { id: uid(), name: name, group: group, width: w, depth: d, devices: [], zones: [], version: 1, _maxVersion: 1, updatedAt: nowISO() };
   labs.push(lab);
   switchLab(lab.id, true);
@@ -1228,11 +1260,99 @@ function deleteLab(id) {
   var lab = labs.filter(function (l) { return l.id === id; })[0];
   if (!lab) return;
   if (labs.length <= 1) { toast('至少保留一个实验室'); return; }
+  pushUndoAll('lab-del');
   labs = labs.filter(function (l) { return l.id !== id; });
   delete versionsMap[id];
   if (currentLabId === id) { currentLabId = labs[0].id; select(null); }
   saveAll(); renderAll();
-  toast('已删除实验室「' + lab.name + '」');
+  toast('已删除实验室「' + lab.name + '」（可撤销）');
+}
+
+/* ================= 实验室「更多」菜单 ================= */
+function labMenuOutside(e) {
+  var m = el('labMenu');
+  if (m && !m.hidden && !m.contains(e.target) && !(e.target.closest && e.target.closest('[data-lmenu]'))) closeLabMenu();
+}
+function closeLabMenu() {
+  var m = el('labMenu');
+  if (m) { m.hidden = true; m.innerHTML = ''; }
+  document.removeEventListener('click', labMenuOutside, true);
+}
+function openLabMenu(btn, lab) {
+  var m = el('labMenu');
+  if (!m) return;
+  var canDel = labs.length > 1;
+  m.innerHTML =
+    '<button data-act="edit">✏️ 编辑名称 / 分组</button>' +
+    '<button data-act="group">📁 移动到分组…</button>' +
+    '<button data-act="export">📤 导出该实验室 JSON</button>' +
+    '<button data-act="del" class="danger"' + (canDel ? '' : ' disabled') + '>🗑 删除实验室</button>';
+  m.hidden = false;
+  m.style.left = '0px'; m.style.top = '0px';
+  var mw = m.offsetWidth, mh = m.offsetHeight;
+  var r = btn.getBoundingClientRect();
+  var left = Math.min(Math.max(8, r.right - mw), window.innerWidth - mw - 8);
+  var top = r.bottom + 4;
+  if (top + mh > window.innerHeight - 8) top = Math.max(8, r.top - mh - 4);
+  m.style.left = left + 'px';
+  m.style.top = top + 'px';
+  m.querySelectorAll('button').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var act = b.dataset.act;
+      closeLabMenu();
+      if (act === 'edit') {
+        switchLab(lab.id);
+        var inp = el('labName');
+        if (inp) { inp.focus(); inp.select(); }
+      } else if (act === 'group') {
+        switchLab(lab.id);
+        moveLabGroup(lab);
+      } else if (act === 'export') {
+        exportSingleLab(lab);
+      } else if (act === 'del') {
+        confirmDeleteLab(lab);
+      }
+    });
+  });
+  setTimeout(function () { document.addEventListener('click', labMenuOutside, true); }, 0);
+}
+function moveLabGroup(lab) {
+  openModal('移动到分组',
+    '<div class="field"><label>分组名称</label><input id="moveLabGroup" list="labGroupList" value="' + escapeHtml(lab.group || '') + '" placeholder="如：教研楼 1 层 / 我的实验室"></div>' +
+    '<p class="hint">输入新名称即新建分组；留空归入「我的实验室」。</p>',
+    [{ label: '确定', onClick: function () {
+        var v = el('moveLabGroup');
+        var g = v ? v.value.trim() : '';
+        pushUndoAll('lab-group');
+        lab.group = g || '我的实验室';
+        saveAll(); renderAll();
+        toast('已移动到分组「' + lab.group + '」');
+      } },
+     { label: '取消' }]);
+  setTimeout(function () { var i = el('moveLabGroup'); if (i) { i.focus(); i.select(); } }, 60);
+}
+function exportSingleLab(lab) {
+  var payload = {
+    app: 'lab-2d-simulator', schemaVersion: 1, exportedAt: nowISO(),
+    lab: {
+      id: lab.id, name: lab.name, width: lab.width, depth: lab.depth,
+      version: lab.version, updatedAt: lab.updatedAt, group: lab.group || '',
+      shape: lab.shape ? deepClone(lab.shape) : null,
+      columns: deepClone(lab.columns || []),
+      devices: deepClone(lab.devices), zones: deepClone(lab.zones)
+    }
+  };
+  var safe = String(lab.name).replace(/[\\/:*?"<>|]/g, '_');
+  downloadFile(JSON.stringify(payload, null, 2), safe + '.json');
+  toast('已导出「' + lab.name + '」');
+}
+function confirmDeleteLab(lab) {
+  if (labs.length <= 1) { toast('至少保留一个实验室'); return; }
+  var vcount = (versionsMap[lab.id] || []).length;
+  var text = '实验室：' + lab.name + '\n房间尺寸：' + fmt(lab.width) + ' × ' + fmt(lab.depth) + ' m\n设备 ' + lab.devices.length + ' 台 · 版本历史 ' + vcount + ' 个\n\n删除后可用「撤销（Ctrl+Z）」恢复。';
+  openModal('删除实验室',
+    '<p class="confirm-text" style="white-space:pre-line">' + escapeHtml(text) + '</p>',
+    [{ label: '取消' }, { label: '删除', cls: 'danger', onClick: function () { deleteLab(lab.id); } }]);
 }
 function applyLabEdit() {
   var l = currentLab();
@@ -1355,7 +1475,7 @@ function renderLabsList() {
       html += '<div class="' + cls + '" data-lid="' + l.id + '">' +
         '<div class="lab-row-main"><b>' + escapeHtml(l.name) + '</b>' +
         '<span>' + fmt(l.width) + 'm × ' + fmt(l.depth) + 'm · v' + l.version + ' · ' + l.devices.length + ' 设备</span></div>' +
-        '<button class="mini-del" data-ldel="' + l.id + '" title="删除实验室">×</button></div>';
+        '<button class="lab-more" data-lmenu="' + l.id + '" title="更多操作">⋯</button></div>';
     });
     html += '</div>';
   });
@@ -1994,10 +2114,11 @@ function bindEvents() {
   });
   el('btnLabApply').addEventListener('click', applyLabEdit);
   el('labsList').addEventListener('click', function (e) {
-    var del = e.target.closest('[data-ldel]');
-    if (del) {
-      var lab = labs.filter(function (l) { return l.id === del.dataset.ldel; })[0];
-      if (lab) confirmDialog('删除实验室', '确定删除「' + lab.name + '」吗？该实验室的所有布局与版本历史将被清除。', function () { deleteLab(lab.id); });
+    var more = e.target.closest('[data-lmenu]');
+    if (more) {
+      e.stopPropagation();
+      var mlab = labs.filter(function (l) { return l.id === more.dataset.lmenu; })[0];
+      if (mlab) openLabMenu(more, mlab);
       return;
     }
     var row = e.target.closest('[data-lid]');
