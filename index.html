@@ -1,0 +1,1651 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="format-detection" content="telephone=no">
+<meta name="description" content="实验室设备 2D 虚拟摆放模拟器：拖拽、旋转、缩放、碰撞检测、版本管理，单文件离线可用，可部署到钉钉群">
+<title>实验室设备 2D 摆放模拟器</title>
+<style>
+/* ================= 基础与主题 ================= */
+:root{
+  --bg:#eef1f5; --panel:#ffffff; --border:#d7dce3; --accent:#2f6fed;
+  --danger:#e5484d; --warn:#f5a623; --text:#24303e; --muted:#7a8494;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{
+  display:flex;flex-direction:column;overflow:hidden;
+  font:13px/1.55 "Segoe UI","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+  color:var(--text);background:var(--bg);
+}
+button{font:inherit;color:inherit;background:#fff;border:1px solid var(--border);border-radius:6px;padding:5px 10px;cursor:pointer}
+button:hover{background:#f2f5f9}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button.primary:hover{background:#2558cc}
+button.danger{background:var(--danger);border-color:var(--danger);color:#fff}
+button.danger:hover{background:#c93a3f}
+button:disabled{opacity:.45;cursor:not-allowed}
+input,select{font:inherit;color:inherit;border:1px solid var(--border);border-radius:6px;padding:5px 8px;background:#fff;width:100%}
+input[type=color]{padding:2px;height:30px;cursor:pointer}
+input[type=checkbox]{width:auto}
+label{display:block}
+kbd{background:#eef1f5;border:1px solid #ccd3dc;border-bottom-width:2px;border-radius:4px;padding:0 5px;font-size:11px}
+h2{font-size:13px;margin:0 0 8px;color:#45525f}
+h3{font-size:12px;margin:10px 0 6px;color:#45525f}
+
+/* ================= 顶栏 ================= */
+#topbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 12px;background:var(--panel);border-bottom:1px solid var(--border)}
+#topbar .brand{font-weight:600;font-size:14px;white-space:nowrap}
+#topbar .badges{display:flex;gap:6px;flex-wrap:wrap}
+.badge{font-size:11px;background:#e8f0fe;color:var(--accent);padding:2px 8px;border-radius:999px;white-space:nowrap}
+.badge.save{background:#e8f7ee;color:#1d9d53}
+#topbar .tb-actions{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto}
+
+/* ================= 三栏布局 ================= */
+#main{flex:1;display:flex;min-height:0}
+#left{width:252px;background:var(--panel);border-right:1px solid var(--border);overflow-y:auto;padding:10px;flex:none}
+#canvasWrap{flex:1;display:flex;flex-direction:column;min-width:0}
+#right{width:262px;background:var(--panel);border-left:1px solid var(--border);overflow-y:auto;padding:10px;flex:none}
+.card{padding:10px;margin-bottom:10px;border:1px solid var(--border);border-radius:8px;background:#fff}
+.field{margin-bottom:6px}
+.field>label{font-size:11px;color:var(--muted);margin-bottom:2px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.grid3{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:6px}
+.w100{width:100%;margin-top:4px}
+.hint{font-size:11px;color:var(--muted);margin:4px 0 8px}
+.sub-block{border-top:1px dashed var(--border);margin-top:10px;padding-top:8px}
+.list{display:flex;flex-direction:column;gap:5px;margin-top:8px}
+.lab-row{display:flex;align-items:center;justify-content:space-between;gap:6px;border:1px solid var(--border);border-radius:7px;padding:6px 8px;cursor:pointer}
+.lab-row:hover{background:#f6f8fb}
+.lab-row.active{background:#e8f0fe;border-color:var(--accent)}
+.lab-row-main{display:flex;flex-direction:column;min-width:0}
+.lab-row-main b{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lab-row-main span{font-size:10px;color:var(--muted)}
+.mini-del{border:none;background:none;color:#b8c0cc;font-size:14px;padding:0 4px;line-height:1}
+.mini-del:hover{color:var(--danger);background:none}
+
+/* 设备库 */
+.lib-row{display:flex;align-items:center;gap:8px;border:1px solid var(--border);border-radius:8px;padding:6px 8px;margin-bottom:6px;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
+.lib-row:hover{border-color:var(--accent);background:#f6f9ff}
+.lib-row:active{cursor:grabbing}
+.swatch{width:18px;height:18px;border-radius:4px;flex:none;border:1px solid rgba(0,0,0,.15)}
+.lib-info{display:flex;flex-direction:column;min-width:0;flex:1}
+.lib-info b{font-size:12px}
+.lib-info span{font-size:10px;color:var(--muted)}
+.add-btn{width:26px;height:26px;border-radius:50%;background:var(--accent);color:#fff;border:none;font-size:15px;line-height:1;padding:0;flex:none}
+.add-btn:hover{background:#2558cc}
+.custom-fields{border:1px dashed var(--border);border-radius:8px;padding:8px;background:#fafbfd}
+.lib-ghost{position:fixed;z-index:1000;width:64px;height:40px;border:2px solid rgba(0,0,0,.35);border-radius:5px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:11px;pointer-events:none;opacity:.9;transform:translate(-50%,-50%);box-shadow:0 4px 12px rgba(0,0,0,.25);white-space:nowrap}
+
+/* 禁止摆放区列表 */
+.zone-row{display:flex;align-items:center;justify-content:space-between;gap:6px;border:1px dashed #f0b9ba;border-radius:7px;padding:6px 8px;cursor:pointer;background:#fff8f8}
+.zone-row.active{border-color:var(--danger);background:#ffeaea}
+.zone-row-info{display:flex;flex-direction:column;min-width:0}
+.zone-row-info b{font-size:12px;color:#b23b3e}
+.zone-row-info span{font-size:10px;color:var(--muted)}
+
+/* ================= 画布工具栏 ================= */
+#canvasToolbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:7px 12px;background:var(--panel);border-bottom:1px solid var(--border);flex:none}
+#canvasToolbar .chk,#canvasToolbar .lbl{display:flex;align-items:center;gap:5px;font-size:12px;white-space:nowrap}
+#canvasToolbar select{width:auto}
+.sep{width:1px;height:20px;background:var(--border)}
+.seg{display:flex;border:1px solid var(--border);border-radius:6px;overflow:hidden}
+.seg button{border:none;border-radius:0;background:#fff}
+.seg button.on{background:var(--accent);color:#fff}
+.zoom-label{font-size:12px;color:var(--muted);min-width:44px;text-align:center}
+
+/* ================= 画布 ================= */
+#viewport{flex:1;overflow:auto;position:relative;background:#dde3ec;touch-action:none}
+#floor{
+  position:relative;margin:32px;background:#fbfcfe;border:3px solid #7c8a9c;
+  box-shadow:0 2px 14px rgba(15,23,42,.16);
+  user-select:none;-webkit-user-select:none;touch-action:none;-webkit-touch-callout:none;
+}
+#floor.drop-target{outline:3px dashed var(--accent);outline-offset:6px}
+.grid-minor,.grid-major{position:absolute;inset:0;pointer-events:none}
+.grid-minor{background-image:linear-gradient(to right,rgba(0,0,0,.05) 1px,transparent 1px),linear-gradient(to bottom,rgba(0,0,0,.05) 1px,transparent 1px)}
+.grid-major{background-image:linear-gradient(to right,rgba(0,0,0,.13) 1px,transparent 1px),linear-gradient(to bottom,rgba(0,0,0,.13) 1px,transparent 1px)}
+.floor-dim{position:absolute;right:6px;bottom:6px;font-size:10px;color:#5c6a7a;background:rgba(255,255,255,.8);padding:1px 7px;border-radius:4px;pointer-events:none}
+
+/* 设备 */
+.dev{position:absolute;cursor:move;border:2px solid rgba(20,35,60,.3);border-radius:3px;box-shadow:0 1px 3px rgba(0,0,0,.18);touch-action:none}
+.dev:hover{border-color:rgba(47,111,237,.6)}
+.dev.sel{outline:2px solid var(--accent);outline-offset:2px;border-color:var(--accent)}
+.dev.overlap{border-color:var(--danger)!important;box-shadow:0 0 0 3px rgba(229,72,77,.55),0 0 10px rgba(229,72,77,.6)}
+.dev.inzone{border-color:var(--warn)!important;box-shadow:0 0 0 3px rgba(245,166,35,.5)}
+.dev-inner{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:11px;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.55);pointer-events:none;overflow:hidden;text-align:center;padding:2px}
+.dev-name{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.dev-sub{font-size:9px;opacity:.92}
+
+/* 手柄 */
+.handle{position:absolute;width:22px;height:22px;border-radius:50%;background:#fff;border:2px solid var(--accent);display:flex;align-items:center;justify-content:center;font-size:12px;color:var(--accent);cursor:pointer;user-select:none;-webkit-user-select:none;z-index:5;transform:translate(-50%,-50%);box-shadow:0 1px 4px rgba(0,0,0,.25);touch-action:none}
+.handle.rotate{cursor:grab}
+.handle.rotate:active{cursor:grabbing}
+.handle.scale{cursor:nwse-resize;border-radius:4px}
+
+/* 禁止摆放区 */
+.zone{position:absolute;border:2px dashed var(--danger);background:rgba(229,72,77,.08);cursor:pointer;touch-action:none}
+.zone .zone-name{position:absolute;top:2px;left:4px;font-size:10px;color:#b23b3e;background:rgba(255,255,255,.78);padding:0 5px;border-radius:3px;white-space:nowrap}
+.zone.sel{border-style:solid;box-shadow:0 0 0 2px rgba(229,72,77,.4)}
+.zone.ghost{pointer-events:none;background:rgba(229,72,77,.15)}
+
+/* ================= 属性面板 ================= */
+.warnings{font-size:11px;margin:6px 0}
+.warnings .ok{color:#1d9d53}
+.warnings .warn{color:#c76d0e}
+.warnings .err{color:#c0392b}
+.tips{margin:0;padding-left:18px;font-size:11px;color:#45525f}
+.tips li{margin-bottom:4px}
+.dpad{display:grid;grid-template-columns:44px 74px 44px;grid-template-rows:40px 52px 40px;gap:4px;justify-content:center;margin:6px 0}
+.dpad button{font-size:15px;padding:0}
+.dp-c{display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:10px;color:var(--muted)}
+.dp-c select{width:56px;font-size:11px;padding:2px 4px}
+.rot-row{display:flex;gap:6px;margin-top:4px}
+.rot-row button{flex:1;font-size:11px}
+
+/* ================= 状态栏 / 提示 / 弹窗 ================= */
+#statusbar{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:6px 14px;background:var(--panel);border-top:1px solid var(--border);font-size:12px;flex:none}
+#statusMsg{color:#45525f}
+#statusMsg .err{color:var(--danger);font-weight:600}
+#statusMsg .warn{color:#c76d0e;font-weight:600}
+#statusSave{color:var(--muted);white-space:nowrap}
+#toast{position:fixed;top:14px;left:50%;transform:translateX(-50%) translateY(-8px);background:rgba(20,28,40,.92);color:#fff;padding:8px 16px;border-radius:8px;opacity:0;transition:all .18s ease;z-index:2000;pointer-events:none;max-width:86vw;font-size:12px}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+#modalRoot:empty{display:none}
+.modal-mask{position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:1500;display:flex;align-items:center;justify-content:center;padding:14px}
+.modal{background:#fff;border-radius:12px;width:min(760px,96vw);max-height:88vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 10px 40px rgba(0,0,0,.3)}
+.modal-head{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid var(--border)}
+.modal-head h3{margin:0;font-size:14px}
+.modal-x{border:none;background:none;font-size:18px;color:var(--muted);padding:0 4px}
+.modal-body{padding:14px 16px;overflow:auto}
+.modal-btns{display:flex;justify-content:flex-end;gap:8px;padding:12px 16px;border-top:1px solid var(--border)}
+.confirm-text{margin:4px 0}
+#exportText{width:100%;min-height:260px;font:12px/1.5 Consolas,Menlo,monospace;border:1px solid var(--border);border-radius:8px;padding:8px;background:#f8fafc}
+.ver-wrap{display:flex;gap:12px;min-height:300px}
+.ver-list{flex:0 0 230px;display:flex;flex-direction:column;gap:6px;overflow:auto;max-height:56vh}
+.ver-row{border:1px solid var(--border);border-radius:8px;padding:7px 9px;display:flex;flex-direction:column;gap:2px}
+.ver-row .ver-num{font-weight:600;font-size:12px}
+.ver-row .ver-time,.ver-row .ver-count{font-size:10px;color:var(--muted)}
+.ver-btns{display:flex;gap:5px;margin-top:4px}
+.ver-btns button{font-size:11px;padding:3px 8px}
+.ver-preview{flex:1;background:#eef1f5;border-radius:8px;padding:8px;display:flex;align-items:center;justify-content:center;min-height:260px}
+.ver-preview-box{width:100%;height:100%}
+.preview-floor{position:relative;margin:0 auto;background:#fbfcfe;border:2px solid #9aa7b6;box-shadow:0 1px 6px rgba(0,0,0,.15)}
+.preview-grid{position:absolute;inset:0;background-image:linear-gradient(to right,rgba(0,0,0,.08) 1px,transparent 1px),linear-gradient(to bottom,rgba(0,0,0,.08) 1px,transparent 1px)}
+.preview-dev{position:absolute;border:1px solid rgba(0,0,0,.35);border-radius:2px}
+.preview-zone{position:absolute;border:1px dashed var(--danger);background:rgba(229,72,77,.12)}
+table.kb{width:100%;border-collapse:collapse;font-size:12px}
+table.kb td,table.kb th{border:1px solid var(--border);padding:5px 8px;text-align:left}
+table.kb th{background:#f4f6f9}
+
+/* ================= 响应式 ================= */
+@media (max-width:1024px){ #left{width:228px} #right{width:238px} }
+@media (max-width:860px){
+  #left,#right{position:absolute;top:0;bottom:0;z-index:30;box-shadow:0 6px 28px rgba(0,0,0,.22);display:none}
+  body.left-open #left{display:block;left:0}
+  body.right-open #right{display:block;right:0}
+  #canvasWrap{width:100%}
+}
+@media (max-width:640px){ #left{width:240px} #right{width:240px} #topbar .brand{width:100%} }
+body.left-hidden #left{display:none}
+body.right-hidden #right{display:none}
+</style>
+</head>
+<body>
+
+<header id="topbar">
+  <div class="brand">🧪 实验室设备 2D 摆放模拟器</div>
+  <div class="badges">
+    <span class="badge" id="appVersionBadge"></span>
+    <span class="badge" id="deployBadge"></span>
+    <span class="badge" id="labVersionBadge"></span>
+    <span class="badge save" id="saveBadge"></span>
+  </div>
+  <div class="tb-actions">
+    <button id="btnToggleLeft" title="显示/隐藏左侧栏">☰ 实验室·设备库</button>
+    <button id="btnToggleRight" title="显示/隐藏属性面板">☰ 属性面板</button>
+    <button id="btnUndo" title="撤销 (Ctrl/Cmd+Z)">↩ 撤销</button>
+    <button id="btnRedo" title="重做 (Ctrl/Cmd+Shift+Z)">↪ 重做</button>
+    <button id="btnNewVersion" class="primary" title="把当前布局保存为一个新版本">💾 保存为新版本</button>
+    <button id="btnVersions">版本历史</button>
+    <button id="btnExport">导出 JSON</button>
+    <button id="btnImport">导入 JSON</button>
+    <button id="btnHelp">帮助</button>
+  </div>
+</header>
+
+<div id="main">
+  <!-- ============ 左侧：实验室 + 设备库 + 禁止区 ============ -->
+  <aside id="left">
+    <section class="card">
+      <h2>🧪 实验室管理</h2>
+      <div class="field"><label>名称</label><input id="newLabName" placeholder="例如：理化分析室"></div>
+      <div class="grid2">
+        <div class="field"><label>宽度 (m)</label><input id="newLabW" type="number" min="1" max="100" step="0.5" value="8"></div>
+        <div class="field"><label>深度 (m)</label><input id="newLabD" type="number" min="1" max="100" step="0.5" value="6"></div>
+      </div>
+      <button id="btnCreateLab" class="primary w100">＋ 创建实验室</button>
+      <div id="labsList" class="list"></div>
+      <div class="sub-block">
+        <h3>当前实验室信息</h3>
+        <div class="field"><label>名称</label><input id="labName"></div>
+        <div class="grid2">
+          <div class="field"><label>宽度 (m)</label><input id="labW" type="number" min="1" max="100" step="0.5"></div>
+          <div class="field"><label>深度 (m)</label><input id="labD" type="number" min="1" max="100" step="0.5"></div>
+        </div>
+        <button id="btnLabApply" class="w100">应用修改</button>
+      </div>
+    </section>
+    <section class="card">
+      <h2>🔌 设备库</h2>
+      <p class="hint">点击「＋」添加到实验室中心（自动寻找空位）；按住条目可拖入场景任意位置。</p>
+      <div id="libList"></div>
+    </section>
+    <section class="card">
+      <h2>🚫 禁止摆放区</h2>
+      <p class="hint">在画布工具栏切换到「绘制禁止区」模式后，在画布上按住拖画矩形。设备中心进入禁区会持续警示（软约束，不阻止摆放）。</p>
+      <div id="zonesList" class="list"></div>
+    </section>
+  </aside>
+
+  <!-- ============ 中间：画布 ============ -->
+  <div id="canvasWrap">
+    <div id="canvasToolbar">
+      <label class="chk"><input type="checkbox" id="cbGrid"> 显示网格</label>
+      <label class="lbl">吸附
+        <select id="selSnap">
+          <option value="0">关闭</option>
+          <option value="0.1">0.1 m</option>
+          <option value="0.5">0.5 m</option>
+        </select>
+      </label>
+      <label class="chk"><input type="checkbox" id="cbRotSnap"> 角度吸附 15°</label>
+      <span class="sep"></span>
+      <div class="seg">
+        <button id="btnModeSelect">🖱 选择 / 移动</button>
+        <button id="btnModeDraw">🚫 绘制禁止区</button>
+      </div>
+      <span class="sep"></span>
+      <button id="btnZoomOut" title="缩小">−</button>
+      <span id="zoomLabel" class="zoom-label">100%</span>
+      <button id="btnZoomIn" title="放大">＋</button>
+      <button id="btnFit">适应视图</button>
+    </div>
+    <div id="viewport"><div id="floor"></div></div>
+  </div>
+
+  <!-- ============ 右侧：属性面板 ============ -->
+  <aside id="right">
+    <div class="card" id="propsNone">
+      <h2>📋 操作提示</h2>
+      <ul class="tips">
+        <li>点击设备：选中并拖动移动（网格吸附生效）</li>
+        <li>选中后的圆形手柄：拖拽绕中心旋转；角手柄：等比缩放</li>
+        <li>点击空白处取消选中</li>
+        <li><kbd>Delete</kbd> 删除 · <kbd>Ctrl+Z</kbd> 撤销 · <kbd>Ctrl+Shift+Z</kbd> 重做</li>
+        <li>方向键微调位置，<kbd>Shift</kbd>+方向键大步调整</li>
+        <li>滚轮 / 「＋ −」缩放，「适应视图」回到全览</li>
+        <li>触屏设备：选中设备后使用右侧方向按钮与旋转按钮</li>
+      </ul>
+    </div>
+    <div class="card" id="propsDevice" hidden>
+      <h2>📦 选中设备</h2>
+      <div class="field"><label>名称</label><input id="pdName"></div>
+      <div class="field"><label>类型</label>
+        <select id="pdType">
+          <option value="bench">实验台</option>
+          <option value="hood">通风橱</option>
+          <option value="centrifuge">离心机</option>
+          <option value="fridge">冰箱</option>
+          <option value="cabinet">试剂柜</option>
+          <option value="custom">自定义</option>
+        </select>
+      </div>
+      <div class="grid2">
+        <div class="field"><label>X (m)</label><input id="pdX" type="number" step="0.1"></div>
+        <div class="field"><label>Y (m)</label><input id="pdY" type="number" step="0.1"></div>
+        <div class="field"><label>宽 (m)</label><input id="pdW" type="number" step="0.1" min="0.2"></div>
+        <div class="field"><label>深 (m)</label><input id="pdD" type="number" step="0.1" min="0.2"></div>
+        <div class="field"><label>角度 (°)</label><input id="pdRot" type="number" step="1"></div>
+        <div class="field"><label>颜色</label><input id="pdColor" type="color"></div>
+      </div>
+      <div id="pdWarnings" class="warnings"></div>
+      <button id="pdDelete" class="danger w100">🗑 删除设备</button>
+      <div class="sub-block">
+        <h3>触控 / 微调</h3>
+        <div class="dpad" id="touchpad">
+          <span></span><button data-dp="up" title="上移">↑</button><span></span>
+          <button data-dp="left" title="左移">←</button>
+          <span class="dp-c">步长<br><select id="dpStep"><option value="0.05">0.05</option><option value="0.1" selected>0.1</option><option value="0.5">0.5</option></select></span>
+          <button data-dp="right" title="右移">→</button>
+          <span></span><button data-dp="down" title="下移">↓</button><span></span>
+        </div>
+        <div class="rot-row">
+          <button data-dp="rot-">⟲ 逆时针 15°</button>
+          <button data-dp="rot+">⟳ 顺时针 15°</button>
+        </div>
+      </div>
+    </div>
+    <div class="card" id="propsZone" hidden>
+      <h2>🚫 选中禁止区</h2>
+      <div class="field"><label>名称</label><input id="pzName"></div>
+      <div class="grid2">
+        <div class="field"><label>X (m)</label><input id="pzX" type="number" step="0.1"></div>
+        <div class="field"><label>Y (m)</label><input id="pzY" type="number" step="0.1"></div>
+        <div class="field"><label>宽 (m)</label><input id="pzW" type="number" step="0.1" min="0.1"></div>
+        <div class="field"><label>深 (m)</label><input id="pzD" type="number" step="0.1" min="0.1"></div>
+      </div>
+      <div id="pzWarnings" class="warnings"></div>
+      <button id="pzDelete" class="danger w100">🗑 删除禁止区</button>
+      <p class="hint">设备中心进入该区域时，画布与状态栏将持续提示警告。</p>
+    </div>
+  </aside>
+</div>
+
+<footer id="statusbar">
+  <span id="statusMsg"></span>
+  <span id="statusSave"></span>
+</footer>
+
+<div id="toast"></div>
+<div id="modalRoot"></div>
+<input type="file" id="fileInput" accept=".json,application/json" hidden>
+
+<script>
+'use strict';
+/* =====================================================================
+ * 实验室设备 2D 虚拟摆放模拟器（单文件版）
+ * 模块划分：常量与工具 / 状态管理 / 几何与碰撞 / 存储与版本 /
+ *           撤销重做 / 渲染 / 交互 / 属性面板 / 弹窗 / 初始化
+ * ===================================================================== */
+
+/* ================= 常量 ================= */
+var APP_VERSION = '1.0.0';                 // 发版时请修改，并与钉钉群链接 ?v= 参数保持一致
+var BASE_SCALE = 60;                        // 100% 缩放时每米对应的像素
+var FLOOR_MARGIN = 32;                      // 画布内留白
+var FLOOR_BORDER = 3;                       // 地面边界墙线宽
+var MIN_ZOOM = 0.4, MAX_ZOOM = 2.5;
+var LS_LABS = 'labSim.labs', LS_VER = 'labSim.versions', LS_UI = 'labSim.ui';
+var UNDO_LIMIT = 60, VERSION_LIMIT = 10;
+var DEPLOY_V = null;
+try { DEPLOY_V = new URLSearchParams(location.search).get('v'); } catch (e) { DEPLOY_V = null; }
+
+/* 预设设备库（自定义尺寸在左侧设备库输入） */
+var PRESETS = [
+  { type: 'bench',      name: '实验台',  w: 1.8, d: 0.9,  color: '#4C8DF6' },
+  { type: 'hood',       name: '通风橱',  w: 1.5, d: 0.85, color: '#67B26F' },
+  { type: 'centrifuge', name: '离心机',  w: 0.7, d: 0.7,  color: '#F2A33C' },
+  { type: 'fridge',     name: '冰箱',    w: 0.8, d: 0.8,  color: '#45C4D9' },
+  { type: 'cabinet',    name: '试剂柜',  w: 1.0, d: 0.5,  color: '#9C7BD9' },
+  { type: 'custom',     name: '自定义设备', w: 1.0, d: 0.6, color: '#8D99A6' }
+];
+
+/* ================= 工具函数 ================= */
+function el(id) { return document.getElementById(id); }
+function fmt(n) { return String(Math.round(n * 100) / 100); }
+function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+function numIn(v, def, min, max) { var n = parseFloat(v); if (!isFinite(n)) n = def; return clamp(n, min, max); }
+function deepClone(o) { return JSON.parse(JSON.stringify(o)); }
+function nowISO() { return new Date().toISOString(); }
+function uid() {
+  if (window.crypto && crypto.randomUUID) { try { return crypto.randomUUID(); } catch (e) {} }
+  return 'id-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+}
+function escapeHtml(s) {
+  return String(s == null ? '' : s)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+function safeColor(c) { return /^#[0-9a-fA-F]{6}$/.test(c || '') ? c : '#8D99A6'; }
+function fmtTime(iso) {
+  try {
+    return new Date(iso).toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
+  } catch (e) { return ''; }
+}
+var toastTimer = null;
+function toast(msg) {
+  var t = el('toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function () { t.classList.remove('show'); }, 2600);
+}
+
+/* ================= 状态管理 ================= */
+var labs = [];               // [{id,name,width,depth,devices:[],zones:[],version,_maxVersion,updatedAt}]
+var currentLabId = null;
+var versionsMap = {};        // labId -> [{version,updatedAt,data:{name,width,depth,devices,zones}}]
+var selection = null;        // {kind:'device'|'zone', id}
+var ui = {
+  grid: true, snap: '0.1', rotSnap: false, mode: 'select',
+  zoom: 1, currentLabId: null, leftOpen: true, rightOpen: true, _inited: false
+};
+var undoStack = [], redoStack = [];
+var overlapPairs = [], zoneWarnings = [], overlapIds = {}, zoneWarnIds = {};
+var saveState = '', saveTimer = null, storageOk = true;
+var drag = null, libDrag = null;
+var lastUndoTag = null, lastUndoTime = 0;
+
+function currentLab() { return labs.filter(function (l) { return l.id === currentLabId; })[0] || labs[0]; }
+function devById(id) { return currentLab().devices.filter(function (d) { return d.id === id; })[0] || null; }
+function zoneById(id) { return currentLab().zones.filter(function (z) { return z.id === id; })[0] || null; }
+function selectedDevice() { return selection && selection.kind === 'device' ? devById(selection.id) : null; }
+function selectedZone() { return selection && selection.kind === 'zone' ? zoneById(selection.id) : null; }
+function selDev(id) { return !!(selection && selection.kind === 'device' && selection.id === id); }
+function selZone(id) { return !!(selection && selection.kind === 'zone' && selection.id === id); }
+function select(sel) { selection = sel; }
+
+/* ================= 几何与碰撞 ================= */
+function corners(d) {
+  var r = d.rot * Math.PI / 180, cos = Math.cos(r), sin = Math.sin(r);
+  var hw = d.w / 2, hd = d.d / 2, pts = [[-hw, -hd], [hw, -hd], [hw, hd], [-hw, hd]], out = [];
+  for (var i = 0; i < 4; i++) {
+    out.push({ x: d.x + pts[i][0] * cos - pts[i][1] * sin, y: d.y + pts[i][0] * sin + pts[i][1] * cos });
+  }
+  return out;
+}
+function satOverlap(aPts, bPts) {
+  var axes = [], i, j;
+  var lists = [aPts, bPts];
+  for (i = 0; i < 2; i++) {
+    var pts = lists[i];
+    for (j = 0; j < 4; j++) {
+      var p1 = pts[j], p2 = pts[(j + 1) % 4];
+      var ex = p2.x - p1.x, ey = p2.y - p1.y;
+      var len = Math.sqrt(ex * ex + ey * ey) || 1;
+      axes.push({ x: -ey / len, y: ex / len });
+    }
+  }
+  for (i = 0; i < axes.length; i++) {
+    var ax = axes[i], amn = 1e9, amx = -1e9, bmn = 1e9, bmx = -1e9;
+    for (j = 0; j < 4; j++) {
+      var ta = aPts[j].x * ax.x + aPts[j].y * ax.y;
+      var tb = bPts[j].x * ax.x + bPts[j].y * ax.y;
+      if (ta < amn) amn = ta; if (ta > amx) amx = ta;
+      if (tb < bmn) bmn = tb; if (tb > bmx) bmx = tb;
+    }
+    if (amx < bmn - 1e-9 || bmx < amn - 1e-9) return false;
+  }
+  return true;
+}
+function centerInZone(d, z) {
+  return d.x >= z.x && d.x <= z.x + z.w && d.y >= z.y && d.y <= z.y + z.d;
+}
+function clampDevice(d, lab) {
+  var pts = corners(d), minx = 1e9, maxx = -1e9, miny = 1e9, maxy = -1e9, i;
+  for (i = 0; i < 4; i++) {
+    if (pts[i].x < minx) minx = pts[i].x;
+    if (pts[i].x > maxx) maxx = pts[i].x;
+    if (pts[i].y < miny) miny = pts[i].y;
+    if (pts[i].y > maxy) maxy = pts[i].y;
+  }
+  if (minx < 0) d.x -= minx; else if (maxx > lab.width) d.x -= (maxx - lab.width);
+  if (miny < 0) d.y -= miny; else if (maxy > lab.depth) d.y -= (maxy - lab.depth);
+}
+function clampZone(z, lab) {
+  z.x = clamp(z.x, 0, Math.max(0, lab.width - z.w));
+  z.y = clamp(z.y, 0, Math.max(0, lab.depth - z.d));
+}
+function collidesWithAny(d, lab) {
+  var p = corners(d);
+  return lab.devices.some(function (o) { return satOverlap(p, corners(o)); });
+}
+/* 重新计算所有碰撞 / 禁区警告 */
+function recalc() {
+  overlapPairs = []; zoneWarnings = []; overlapIds = {}; zoneWarnIds = {};
+  var lab = currentLab(); if (!lab) return;
+  var ds = lab.devices, i, j, d, z;
+  for (i = 0; i < ds.length; i++) {
+    for (j = i + 1; j < ds.length; j++) {
+      if (satOverlap(corners(ds[i]), corners(ds[j]))) overlapPairs.push([ds[i].id, ds[j].id]);
+    }
+  }
+  for (i = 0; i < ds.length; i++) {
+    for (j = 0; j < lab.zones.length; j++) {
+      if (centerInZone(ds[i], lab.zones[j])) zoneWarnings.push([ds[i].id, lab.zones[j].id]);
+    }
+  }
+  overlapPairs.forEach(function (p) { overlapIds[p[0]] = 1; overlapIds[p[1]] = 1; });
+  zoneWarnings.forEach(function (p) { zoneWarnIds[p[0]] = 1; });
+}
+function snapVal(v) {
+  var s = parseFloat(ui.snap) || 0;
+  return s > 0 ? Math.round(v / s) * s : Math.round(v * 100) / 100;
+}
+function snapDim(v) {
+  var s = parseFloat(ui.snap) || 0;
+  return s > 0 ? Math.max(0.05, Math.round(v / s) * s) : Math.max(0.05, Math.round(v * 100) / 100);
+}
+function snapPt(m) { return { x: snapVal(m.x), y: snapVal(m.y) }; }
+/* 角度显示归一化到 [0,360) */
+function angleShow(r) { var a = ((r % 360) + 360) % 360; return a >= 359.995 ? 0 : a; }
+
+/* ================= 撤销 / 重做 ================= */
+function snapshotCurrentLab() {
+  var l = currentLab();
+  return { labId: l.id, version: l.version, name: l.name, width: l.width, depth: l.depth, devices: deepClone(l.devices), zones: deepClone(l.zones) };
+}
+function pushUndo(tag) {
+  var now = Date.now();
+  if (tag && lastUndoTag === tag && now - lastUndoTime < 700) return; // 合并连续微调
+  undoStack.push(snapshotCurrentLab());
+  if (undoStack.length > UNDO_LIMIT) undoStack.shift();
+  redoStack.length = 0;
+  lastUndoTag = tag; lastUndoTime = now;
+  el('btnUndo').disabled = false; el('btnRedo').disabled = true;
+}
+function applySnap(s) {
+  if (currentLabId !== s.labId) switchLab(s.labId, true);
+  var l = currentLab();
+  l.name = s.name; l.width = s.width; l.depth = s.depth;
+  l.devices = deepClone(s.devices); l.zones = deepClone(s.zones);
+  if (typeof s.version === 'number') l.version = s.version;
+  select(null);
+}
+function undo() {
+  if (!undoStack.length) { toast('没有可撤销的操作'); return; }
+  redoStack.push(snapshotCurrentLab());
+  applySnap(undoStack.pop());
+  el('btnRedo').disabled = false;
+  recalc(); renderAll(); markDirty();
+  toast('已撤销');
+}
+function redo() {
+  if (!redoStack.length) { toast('没有可重做的操作'); return; }
+  undoStack.push(snapshotCurrentLab());
+  applySnap(redoStack.pop());
+  el('btnRedo').disabled = !redoStack.length;
+  recalc(); renderAll(); markDirty();
+  toast('已重做');
+}
+
+/* ================= 存储与版本 ================= */
+function seedDefault() {
+  var now = nowISO();
+  var lab = {
+    id: uid(), name: '默认实验室', width: 8, depth: 6, version: 1, _maxVersion: 1, updatedAt: now,
+    devices: [
+      { id: uid(), type: 'bench', name: '实验台', x: 2.5, y: 1.8, w: 1.8, d: 0.9, rot: 0, color: '#4C8DF6' },
+      { id: uid(), type: 'cabinet', name: '试剂柜', x: 5.5, y: 3, w: 1.0, d: 0.5, rot: 90, color: '#9C7BD9' },
+      { id: uid(), type: 'centrifuge', name: '离心机', x: 6.6, y: 4.9, w: 0.7, d: 0.7, rot: 0, color: '#F2A33C' }
+    ],
+    zones: []
+  };
+  labs = [lab];
+  return true;
+}
+function loadAll() {
+  var firstRun = false;
+  try {
+    var raw = localStorage.getItem(LS_LABS);
+    labs = raw ? JSON.parse(raw) : [];
+    var rv = localStorage.getItem(LS_VER);
+    versionsMap = rv ? JSON.parse(rv) : {};
+    var ru = localStorage.getItem(LS_UI);
+    if (ru) { var saved = JSON.parse(ru); for (var k in saved) { if (saved.hasOwnProperty(k)) ui[k] = saved[k]; } }
+  } catch (e) { storageOk = false; }
+  if (!Array.isArray(labs) || !labs.length) { firstRun = seedDefault(); }
+  labs.forEach(function (l) {
+    l.devices = Array.isArray(l.devices) ? l.devices : [];
+    l.zones = Array.isArray(l.zones) ? l.zones : [];
+    l.width = numIn(l.width, 8, 1, 100);
+    l.depth = numIn(l.depth, 6, 1, 100);
+    l.version = Math.max(1, l.version | 0);
+    l._maxVersion = Math.max(l._maxVersion | 0, l.version);
+  });
+  currentLabId = labs.some(function (l) { return l.id === ui.currentLabId; }) ? ui.currentLabId : labs[0].id;
+  ui.zoom = numIn(ui.zoom, 1, MIN_ZOOM, MAX_ZOOM);
+  saveState = storageOk ? '已加载' : '⚠ 本地存储不可用';
+  return firstRun;
+}
+function saveAll() {
+  var l = currentLab();
+  if (l) l.updatedAt = nowISO();
+  try {
+    localStorage.setItem(LS_LABS, JSON.stringify(labs));
+    localStorage.setItem(LS_VER, JSON.stringify(versionsMap));
+    ui.currentLabId = currentLabId;
+    localStorage.setItem(LS_UI, JSON.stringify(ui));
+    saveState = '已保存 ' + new Date().toLocaleTimeString('zh-CN', { hour12: false });
+  } catch (e) { saveState = '⚠ 本地存储不可用'; storageOk = false; }
+  renderBadges(); renderStatus();
+}
+function markDirty() {
+  saveState = '未保存…';
+  renderBadges(); renderStatus();
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(saveAll, 500);
+}
+function nextVersionNumber(l) { return (l._maxVersion || l.version || 0) + 1; }
+function pushVersionEntry(labId, entry) {
+  var list = versionsMap[labId] || (versionsMap[labId] = []);
+  list.push(entry);
+  if (list.length > VERSION_LIMIT) list = versionsMap[labId] = list.slice(list.length - VERSION_LIMIT);
+  return list;
+}
+function stashCurrentAsVersion() {
+  var l = currentLab();
+  var entry = { version: l.version, updatedAt: nowISO(), data: { name: l.name, width: l.width, depth: l.depth, devices: deepClone(l.devices), zones: deepClone(l.zones) } };
+  var list = versionsMap[l.id] || (versionsMap[l.id] = []);
+  if (list.length && list[list.length - 1].version === l.version) list[list.length - 1] = entry;
+  else list.push(entry);
+  if (list.length > VERSION_LIMIT) versionsMap[l.id] = list.slice(list.length - VERSION_LIMIT);
+}
+function saveNewVersion() {
+  var l = currentLab();
+  var nv = nextVersionNumber(l);
+  l.version = nv; l._maxVersion = nv; l.updatedAt = nowISO();
+  pushVersionEntry(l.id, { version: nv, updatedAt: l.updatedAt, data: { name: l.name, width: l.width, depth: l.depth, devices: deepClone(l.devices), zones: deepClone(l.zones) } });
+  saveAll();
+  toast('已保存为新版本 v' + nv + '（共保留最近 ' + VERSION_LIMIT + ' 个版本）');
+}
+function restoreVersion(v) {
+  var l = currentLab();
+  l.name = v.data.name; l.width = v.data.width; l.depth = v.data.depth;
+  l.devices = deepClone(v.data.devices); l.zones = deepClone(v.data.zones);
+  l.version = v.version; l.updatedAt = nowISO();
+  l.devices.forEach(function (d) { clampDevice(d, l); });
+  l.zones.forEach(function (z) { clampZone(z, l); });
+  select(null); recalc(); renderAll(); markDirty();
+  toast('已恢复到 v' + v.version);
+}
+
+/* 导出 / 导入 */
+function buildExport() {
+  var l = currentLab();
+  return {
+    app: 'lab-2d-simulator',
+    schemaVersion: 1,
+    exportedAt: nowISO(),
+    lab: {
+      id: l.id, name: l.name, width: l.width, depth: l.depth,
+      version: l.version, updatedAt: l.updatedAt,
+      devices: deepClone(l.devices),
+      zones: deepClone(l.zones)
+    }
+  };
+}
+function downloadFile(text, filename) {
+  try {
+    var blob = new Blob([text], { type: 'application/json' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url; a.download = filename;
+    document.body.appendChild(a); a.click();
+    setTimeout(function () { URL.revokeObjectURL(url); a.remove(); }, 600);
+    toast('已下载 ' + filename);
+  } catch (e) { toast('下载失败：' + e.message); }
+}
+function copyText(text) {
+  function fallback() {
+    var ta = document.createElement('textarea');
+    ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    var ok = false;
+    try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+    ta.remove();
+    toast(ok ? '已复制到剪贴板' : '复制失败，请手动选择文本复制');
+  }
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(function () { toast('已复制到剪贴板'); }, fallback);
+  } else fallback();
+}
+function normalizeImport(obj) {
+  var src = obj && obj.lab ? obj.lab : obj;
+  if (!src || typeof src !== 'object') throw new Error('JSON 结构不正确');
+  if (!Array.isArray(src.devices)) throw new Error('缺少 devices 数组');
+  var lab = {
+    id: typeof src.id === 'string' ? src.id : uid(),
+    name: typeof src.name === 'string' && src.name ? src.name : '导入的实验室',
+    width: numIn(src.width, 8, 1, 100),
+    depth: numIn(src.depth, 6, 1, 100),
+    version: Math.max(1, parseInt(src.version, 10) || 1),
+    updatedAt: typeof src.updatedAt === 'string' ? src.updatedAt : nowISO(),
+    devices: [], zones: []
+  };
+  src.devices.forEach(function (d) {
+    if (!d || typeof d !== 'object') return;
+    lab.devices.push({
+      id: uid(), type: typeof d.type === 'string' ? d.type : 'custom',
+      name: typeof d.name === 'string' ? d.name : '设备',
+      x: numIn(d.x, 0, -1e5, 1e5), y: numIn(d.y, 0, -1e5, 1e5),
+      w: numIn(d.w, 1, 0.05, 500), d: numIn(d.d, 0.6, 0.05, 500),
+      rot: numIn(d.rot, 0, -3600, 3600),
+      color: safeColor(d.color)
+    });
+  });
+  if (Array.isArray(src.zones)) {
+    src.zones.forEach(function (z) {
+      if (!z || typeof z !== 'object') return;
+      lab.zones.push({
+        id: uid(), name: typeof z.name === 'string' && z.name ? z.name : '禁止区',
+        x: numIn(z.x, 0, 0, 500), y: numIn(z.y, 0, 0, 500),
+        w: numIn(z.w, 1, 0.05, 500), d: numIn(z.d, 1, 0.05, 500)
+      });
+    });
+  }
+  return lab;
+}
+function importAsNew(labData) {
+  pushUndo('import');
+  labData.id = uid();
+  labData._maxVersion = labData.version;
+  labData.updatedAt = nowISO();
+  labs.push(labData);
+  switchLab(labData.id, true);
+  markDirty(); saveAll();
+  toast('已导入为新实验室「' + labData.name + '」');
+}
+function importOverwrite(labData) {
+  var l = currentLab();
+  pushUndo('import');
+  stashCurrentAsVersion();
+  var nv = nextVersionNumber(l);
+  l.name = labData.name; l.width = labData.width; l.depth = labData.depth;
+  l.devices = labData.devices; l.zones = labData.zones;
+  l.version = nv; l._maxVersion = nv; l.updatedAt = nowISO();
+  l.devices.forEach(function (d) { clampDevice(d, l); });
+  l.zones.forEach(function (z) { clampZone(z, l); });
+  select(null); recalc(); renderAll(); markDirty();
+  toast('已导入并覆盖当前实验室（新版本 v' + nv + '）');
+}
+
+/* ================= 实验室管理 ================= */
+function switchLab(id, silent) {
+  if (id === currentLabId) return;
+  saveAll();
+  currentLabId = id; ui.currentLabId = id;
+  select(null); drag = null;
+  renderAll();
+  if (!silent) toast('已切换到「' + currentLab().name + '」');
+}
+function createLab() {
+  var name = el('newLabName').value.trim() || ('实验室 ' + (labs.length + 1));
+  var w = numIn(el('newLabW').value, 8, 1, 100);
+  var d = numIn(el('newLabD').value, 6, 1, 100);
+  var lab = { id: uid(), name: name, width: w, depth: d, devices: [], zones: [], version: 1, _maxVersion: 1, updatedAt: nowISO() };
+  labs.push(lab);
+  switchLab(lab.id, true);
+  saveAll();
+  toast('已创建实验室「' + name + '」（' + fmt(w) + 'm × ' + fmt(d) + 'm）');
+  el('newLabName').value = '';
+}
+function deleteLab(id) {
+  var lab = labs.filter(function (l) { return l.id === id; })[0];
+  if (!lab) return;
+  if (labs.length <= 1) { toast('至少保留一个实验室'); return; }
+  labs = labs.filter(function (l) { return l.id !== id; });
+  delete versionsMap[id];
+  if (currentLabId === id) { currentLabId = labs[0].id; select(null); }
+  saveAll(); renderAll();
+  toast('已删除实验室「' + lab.name + '」');
+}
+function applyLabEdit() {
+  var l = currentLab();
+  var name = el('labName').value.trim() || l.name;
+  var w = numIn(el('labW').value, l.width, 1, 100);
+  var d = numIn(el('labD').value, l.depth, 1, 100);
+  pushUndo('lab-edit');
+  l.name = name; l.width = w; l.depth = d;
+  l.devices.forEach(function (dev) { clampDevice(dev, l); });
+  l.zones.forEach(function (z) { clampZone(z, l); });
+  recalc(); renderAll(); markDirty();
+  toast('实验室信息已更新');
+}
+
+/* ================= 设备操作 ================= */
+function nextZoneName() {
+  var lab = currentLab(), n = 1;
+  while (lab.zones.some(function (z) { return z.name === ('禁止区' + n); })) n++;
+  return '禁止区' + n;
+}
+function findFreeSpot(d, lab) {
+  d.x = lab.width / 2; d.y = lab.depth / 2;
+  clampDevice(d, lab);
+  if (!collidesWithAny(d, lab)) return;
+  var step = 0.5, maxRing = Math.ceil(Math.max(lab.width, lab.depth) / step) + 5;
+  for (var ring = 1; ring <= maxRing; ring++) {
+    var per = Math.max(8, ring * 8);
+    for (var i = 0; i < per; i++) {
+      var a = i / per * Math.PI * 2;
+      d.x = lab.width / 2 + Math.cos(a) * ring * step;
+      d.y = lab.depth / 2 + Math.sin(a) * ring * step;
+      clampDevice(d, lab);
+      if (!collidesWithAny(d, lab)) return;
+    }
+  }
+}
+function addDevice(def, x, y) {
+  var lab = currentLab();
+  pushUndo('add');
+  var d = {
+    id: uid(), type: def.type || 'custom', name: def.name || '设备',
+    x: 0, y: 0, w: numIn(def.w, 1, 0.05, 500), d: numIn(def.d, 0.6, 0.05, 500),
+    rot: 0, color: safeColor(def.color)
+  };
+  if (typeof x === 'number' && typeof y === 'number') { d.x = x; d.y = y; clampDevice(d, lab); }
+  else findFreeSpot(d, lab);
+  lab.devices.push(d);
+  select({ kind: 'device', id: d.id });
+  recalc(); renderAll(); markDirty();
+  toast('已添加「' + d.name + '」');
+}
+function deleteSelection() {
+  var lab = currentLab();
+  var d = selectedDevice();
+  if (d) {
+    pushUndo('delete-dev');
+    lab.devices = lab.devices.filter(function (x) { return x.id !== d.id; });
+    select(null); recalc(); renderAll(); markDirty();
+    toast('已删除设备「' + d.name + '」');
+    return;
+  }
+  var z = selectedZone();
+  if (z) {
+    pushUndo('delete-zone');
+    lab.zones = lab.zones.filter(function (x) { return x.id !== z.id; });
+    select(null); recalc(); renderAll(); markDirty();
+    toast('已删除禁止区「' + z.name + '」');
+  }
+}
+function nudge(dx, dy, tag) {
+  var d = selectedDevice(); if (!d) return;
+  pushUndo(tag || 'nudge');
+  d.x = snapVal(d.x + dx); d.y = snapVal(d.y + dy);
+  clampDevice(d, currentLab());
+  recalc(); renderCanvas(); syncPropsValues(); renderStatus(); markDirty();
+}
+function rotNudge(deg) {
+  var d = selectedDevice(); if (!d) return;
+  pushUndo('rotate');
+  d.rot += deg;
+  recalc(); renderCanvas(); syncPropsValues(); renderStatus(); markDirty();
+}
+
+/* ================= 渲染 ================= */
+function renderBadges() {
+  el('appVersionBadge').textContent = 'App v' + APP_VERSION;
+  el('deployBadge').style.display = DEPLOY_V ? '' : 'none';
+  el('deployBadge').textContent = '部署 ?v=' + DEPLOY_V;
+  var l = currentLab();
+  el('labVersionBadge').textContent = '实验室版本 v' + (l ? l.version : 0);
+  el('saveBadge').textContent = saveState || '尚未保存';
+}
+function renderToolbar() {
+  el('cbGrid').checked = !!ui.grid;
+  el('selSnap').value = ui.snap;
+  el('cbRotSnap').checked = !!ui.rotSnap;
+  el('zoomLabel').textContent = Math.round(ui.zoom * 100) + '%';
+  el('btnModeSelect').classList.toggle('on', ui.mode === 'select');
+  el('btnModeDraw').classList.toggle('on', ui.mode === 'draw');
+  el('btnUndo').disabled = !undoStack.length;
+  el('btnRedo').disabled = !redoStack.length;
+}
+function renderLabsList() {
+  var box = el('labsList');
+  if (!labs.length) { box.innerHTML = ''; return; }
+  box.innerHTML = labs.map(function (l) {
+    var cls = 'lab-row' + (l.id === currentLabId ? ' active' : '');
+    return '<div class="' + cls + '" data-lid="' + l.id + '">' +
+      '<div class="lab-row-main"><b>' + escapeHtml(l.name) + '</b>' +
+      '<span>' + fmt(l.width) + 'm × ' + fmt(l.depth) + 'm · v' + l.version + ' · ' + l.devices.length + ' 设备</span></div>' +
+      '<button class="mini-del" data-ldel="' + l.id + '" title="删除实验室">×</button></div>';
+  }).join('');
+  var l = currentLab();
+  el('labName').value = l ? l.name : '';
+  el('labW').value = l ? fmt(l.width) : '';
+  el('labD').value = l ? fmt(l.depth) : '';
+}
+function renderLibrary() {
+  var box = el('libList'), html = '';
+  PRESETS.forEach(function (p) {
+    if (p.type === 'custom') return;
+    html += '<div class="lib-row" data-type="' + p.type + '">' +
+      '<span class="swatch" style="background:' + p.color + '"></span>' +
+      '<div class="lib-info"><b>' + p.name + '</b><span>' + fmt(p.w) + ' × ' + fmt(p.d) + ' m</span></div>' +
+      '<button class="add-btn" data-add="' + p.type + '" title="添加到实验室中心">＋</button></div>';
+  });
+  var c = PRESETS.filter(function (p) { return p.type === 'custom'; })[0];
+  html += '<div class="lib-row" data-type="custom">' +
+    '<span class="swatch" style="background:' + c.color + '"></span>' +
+    '<div class="lib-info"><b>自定义设备</b><span>先填写尺寸，再添加或拖入</span></div>' +
+    '<button class="add-btn" data-add="custom" title="添加自定义设备">＋</button></div>' +
+    '<div class="custom-fields">' +
+    '<div class="field"><label>名称</label><input id="custName" value="' + escapeHtml(c.name) + '"></div>' +
+    '<div class="grid3">' +
+    '<div class="field"><label>宽 (m)</label><input id="custW" type="number" min="0.2" step="0.1" value="' + c.w + '"></div>' +
+    '<div class="field"><label>深 (m)</label><input id="custD" type="number" min="0.2" step="0.1" value="' + c.d + '"></div>' +
+    '<div class="field"><label>颜色</label><input id="custColor" type="color" value="' + c.color + '"></div>' +
+    '</div></div>';
+  box.innerHTML = html;
+}
+function renderZonesList() {
+  var lab = currentLab(), box = el('zonesList');
+  if (!lab || !lab.zones.length) { box.innerHTML = '<p class="hint">暂无禁止摆放区。</p>'; return; }
+  box.innerHTML = lab.zones.map(function (z) {
+    var cls = 'zone-row' + (selZone(z.id) ? ' active' : '');
+    return '<div class="' + cls + '" data-zid="' + z.id + '">' +
+      '<div class="zone-row-info"><b>' + escapeHtml(z.name) + '</b>' +
+      '<span>(' + fmt(z.x) + ', ' + fmt(z.y) + ') · ' + fmt(z.w) + '×' + fmt(z.d) + ' m</span></div>' +
+      '<button class="mini-del" data-zdel="' + z.id + '" title="删除禁止区">×</button></div>';
+  }).join('');
+}
+function handlePositions(d, s) {
+  var r = d.rot * Math.PI / 180, cos = Math.cos(r), sin = Math.sin(r);
+  var hx = d.w / 2 * s, hy = d.d / 2 * s;
+  var cx = d.x * s, cy = d.y * s;
+  var ly = -(hy + 30);                       // 旋转手柄：设备本地顶部外侧
+  var lx = hx + 18, ldy = hy + 18;           // 缩放手柄：本地右下角外侧
+  return {
+    rx: cx + (0 * cos - ly * sin),
+    ry: cy + (0 * sin + ly * cos),
+    sx: cx + (lx * cos - ldy * sin),
+    sy: cy + (lx * sin + ldy * cos)
+  };
+}
+function renderCanvas() {
+  recalc();
+  var lab = currentLab(), floor = el('floor');
+  if (!lab) { floor.innerHTML = ''; return; }
+  var s = BASE_SCALE * ui.zoom;
+  floor.style.width = (lab.width * s) + 'px';
+  floor.style.height = (lab.depth * s) + 'px';
+  var minorPx = 0.1 * s, majorPx = 0.5 * s;
+  var html = '';
+  html += '<div class="grid-minor" style="' + ((ui.grid && minorPx >= 3) ? 'background-size:' + minorPx + 'px ' + minorPx + 'px;' : 'display:none;') + '"></div>';
+  html += '<div class="grid-major" style="' + (ui.grid ? 'background-size:' + majorPx + 'px ' + majorPx + 'px;' : 'display:none;') + '"></div>';
+  lab.zones.forEach(function (z) {
+    html += '<div class="zone' + (selZone(z.id) ? ' sel' : '') + '" data-kind="zone" data-id="' + z.id + '"' +
+      ' style="left:' + fmt(z.x * s) + 'px;top:' + fmt(z.y * s) + 'px;width:' + fmt(z.w * s) + 'px;height:' + fmt(z.d * s) + 'px;">' +
+      '<span class="zone-name">' + escapeHtml(z.name) + '</span></div>';
+  });
+  lab.devices.forEach(function (d) {
+    var cls = 'dev';
+    if (selDev(d.id)) cls += ' sel';
+    if (overlapIds[d.id]) cls += ' overlap';
+    if (zoneWarnIds[d.id]) cls += ' inzone';
+    html += '<div class="' + cls + '" data-kind="device" data-id="' + d.id + '" title="' + escapeHtml(d.name) + ' (' + fmt(d.w) + '×' + fmt(d.d) + 'm)"' +
+      ' style="left:' + fmt(d.x * s) + 'px;top:' + fmt(d.y * s) + 'px;width:' + fmt(d.w * s) + 'px;height:' + fmt(d.d * s) + 'px;' +
+      'background:' + safeColor(d.color) + ';transform:translate(-50%,-50%) rotate(' + d.rot + 'deg)">' +
+      '<div class="dev-inner" style="transform:rotate(' + (-d.rot) + 'deg)">' +
+      '<span class="dev-name">' + escapeHtml(d.name) + '</span>' +
+      '<span class="dev-sub">' + fmt(d.w) + '×' + fmt(d.d) + ' m</span></div></div>';
+  });
+  var sel = selectedDevice();
+  if (sel) {
+    var hp = handlePositions(sel, s);
+    html += '<div class="handle rotate" data-handle="rotate" title="拖拽旋转（Shift/勾选角度吸附=15°步进）" style="left:' + fmt(hp.rx) + 'px;top:' + fmt(hp.ry) + 'px">⟳</div>';
+    html += '<div class="handle scale" data-handle="scale" title="拖拽等比缩放" style="left:' + fmt(hp.sx) + 'px;top:' + fmt(hp.sy) + 'px">⤡</div>';
+  }
+  html += '<div class="floor-dim">' + fmt(lab.width) + ' m × ' + fmt(lab.depth) + ' m</div>';
+  floor.innerHTML = html;
+}
+function renderProps() {
+  var d = selectedDevice(), z = selectedZone();
+  el('propsNone').hidden = !!(d || z);
+  el('propsDevice').hidden = !d;
+  el('propsZone').hidden = !z;
+  var i, wHtml = '';
+  if (d) {
+    el('pdName').value = d.name;
+    el('pdType').value = d.type;
+    el('pdColor').value = safeColor(d.color);
+    el('pdX').value = fmt(d.x);
+    el('pdY').value = fmt(d.y);
+    el('pdW').value = fmt(d.w);
+    el('pdD').value = fmt(d.d);
+    el('pdRot').value = fmt(angleShow(d.rot));
+    wHtml = '';
+    overlapPairs.forEach(function (p) {
+      if (p[0] === d.id || p[1] === d.id) {
+        var other = devById(p[0] === d.id ? p[1] : p[0]);
+        wHtml += '<div class="err">⚠ 与「' + escapeHtml(other ? other.name : '?') + '」重叠</div>';
+      }
+    });
+    zoneWarnings.forEach(function (p) {
+      if (p[0] === d.id) {
+        var zn = zoneById(p[1]);
+        wHtml += '<div class="warn">⛔ 中心位于禁止区「' + escapeHtml(zn ? zn.name : '?') + '」</div>';
+      }
+    });
+    if (!wHtml) wHtml = '<div class="ok">✓ 无冲突</div>';
+    el('pdWarnings').innerHTML = wHtml;
+  }
+  if (z) {
+    el('pzName').value = z.name;
+    el('pzX').value = fmt(z.x);
+    el('pzY').value = fmt(z.y);
+    el('pzW').value = fmt(z.w);
+    el('pzD').value = fmt(z.d);
+    var zw = '';
+    zoneWarnings.forEach(function (p) {
+      if (p[1] === z.id) {
+        var dv = devById(p[0]);
+        zw += '<div class="warn">⛔ 「' + escapeHtml(dv ? dv.name : '?') + '」中心在此区域内</div>';
+      }
+    });
+    el('pzWarnings').innerHTML = zw || '<div class="ok">✓ 无设备中心进入</div>';
+  }
+}
+function syncPropsValues() {
+  var d = selectedDevice();
+  if (d && !el('propsDevice').hidden) {
+    el('pdName').value = d.name;
+    el('pdX').value = fmt(d.x);
+    el('pdY').value = fmt(d.y);
+    el('pdW').value = fmt(d.w);
+    el('pdD').value = fmt(d.d);
+    el('pdRot').value = fmt(angleShow(d.rot));
+  }
+  var z = selectedZone();
+  if (z && !el('propsZone').hidden) {
+    el('pzName').value = z.name;
+    el('pzX').value = fmt(z.x);
+    el('pzY').value = fmt(z.y);
+    el('pzW').value = fmt(z.w);
+    el('pzD').value = fmt(z.d);
+  }
+}
+function renderStatus() {
+  var parts = [];
+  if (overlapPairs.length) {
+    parts.push('<span class="err">⚠ 设备重叠：' + overlapPairs.map(function (p) {
+      var a = devById(p[0]), b = devById(p[1]);
+      return (a ? a.name : '?') + ' × ' + (b ? b.name : '?');
+    }).join('、') + '</span>');
+  }
+  if (zoneWarnings.length) {
+    parts.push('<span class="warn">⛔ 进入禁止区：' + zoneWarnings.map(function (p) {
+      var d = devById(p[0]), z = zoneById(p[1]);
+      return (d ? d.name : '?') + '（' + (z ? z.name : '?') + '）';
+    }).join('、') + '</span>');
+  }
+  var lab = currentLab();
+  if (!parts.length) parts.push(lab && lab.devices.length ? '✓ 状态正常' : '画布为空：从左侧设备库添加设备');
+  el('statusMsg').innerHTML = parts.join('　|　');
+  el('statusSave').textContent = (saveState || '') + ' · 实验室版本 v' + (lab ? lab.version : 0);
+}
+function renderAll() {
+  renderToolbar(); renderBadges(); renderLabsList(); renderZonesList();
+  renderCanvas(); renderProps(); renderStatus();
+}
+
+/* ================= 交互：画布拖拽 ================= */
+function floorContentRect() {
+  var r = el('floor').getBoundingClientRect();
+  return { left: r.left + FLOOR_BORDER, top: r.top + FLOOR_BORDER, width: r.width - 2 * FLOOR_BORDER, height: r.height - 2 * FLOOR_BORDER };
+}
+function toMeters(e) {
+  var r = floorContentRect(), s = BASE_SCALE * ui.zoom;
+  return { x: (e.clientX - r.left) / s, y: (e.clientY - r.top) / s };
+}
+function onFloorDown(e) {
+  if (e.pointerType === 'mouse' && e.button !== 0) return;
+  var lab = currentLab(); if (!lab) return;
+  var handle = e.target.closest('[data-handle]');
+  var devEl = e.target.closest('[data-kind="device"]');
+  var zoneEl = e.target.closest('[data-kind="zone"]');
+  var s = BASE_SCALE * ui.zoom;
+  if (handle) {
+    var d = selectedDevice(); if (!d) return;
+    e.preventDefault(); e.stopPropagation();
+    var cx = d.x * s, cy = d.y * s;
+    if (handle.dataset.handle === 'rotate') {
+      drag = { mode: 'rotate', undoTag: 'rotate', id: d.id, cx: cx, cy: cy, snapRot: !!ui.rotSnap || e.shiftKey, sx0: e.clientX, sy0: e.clientY };
+    } else {
+      var hp = handlePositions(d, s);
+      var r0 = Math.max(1, Math.sqrt((hp.sx - cx) * (hp.sx - cx) + (hp.sy - cy) * (hp.sy - cy)));
+      drag = { mode: 'scale', undoTag: 'resize', id: d.id, cx: cx, cy: cy, r0: r0, w0: d.w, d0: d.d };
+    }
+  } else if (devEl) {
+    e.preventDefault();
+    var d2 = lab.devices.filter(function (x) { return x.id === devEl.dataset.id; })[0];
+    if (!d2) return;
+    select({ kind: 'device', id: d2.id });
+    var r2 = floorContentRect();
+    drag = { mode: 'move', undoTag: 'move', id: d2.id, ox: d2.x * s - (e.clientX - r2.left), oy: d2.y * s - (e.clientY - r2.top) };
+    renderAll();
+  } else if (zoneEl) {
+    e.preventDefault();
+    var z = lab.zones.filter(function (x) { return x.id === zoneEl.dataset.id; })[0];
+    if (!z) return;
+    select({ kind: 'zone', id: z.id });
+    if (ui.mode === 'select') {
+      var r3 = floorContentRect();
+      drag = { mode: 'zone-move', undoTag: 'zone-move', id: z.id, ox: z.x * s - (e.clientX - r3.left), oy: z.y * s - (e.clientY - r3.top) };
+    }
+    renderAll();
+  } else if (ui.mode === 'draw') {
+    e.preventDefault();
+    var m = snapPt(toMeters(e));
+    drag = { mode: 'draw', x0: m.x, y0: m.y, x1: m.x, y1: m.y, sx0: e.clientX, sy0: e.clientY };
+    renderGhost();
+  } else {
+    select(null);
+    renderAll();
+  }
+  if (drag) { try { el('floor').setPointerCapture(e.pointerId); } catch (err) {} }
+}
+function onFloorMove(e) {
+  if (!drag) return;
+  var lab = currentLab();
+  var r = floorContentRect(), s = BASE_SCALE * ui.zoom;
+  var px = e.clientX - r.left, py = e.clientY - r.top;
+  var d;
+  if (drag.mode === 'move') {
+    d = devById(drag.id);
+    if (d) {
+      if (!drag.pushed) { pushUndo(drag.undoTag); drag.pushed = true; }
+      d.x = (px + drag.ox) / s; d.y = (py + drag.oy) / s;
+      d.x = snapVal(d.x); d.y = snapVal(d.y);
+      clampDevice(d, lab);
+      renderCanvas(); syncPropsValues(); renderStatus();
+    }
+  } else if (drag.mode === 'zone-move') {
+    var z = zoneById(drag.id);
+    if (z) {
+      if (!drag.pushed) { pushUndo(drag.undoTag); drag.pushed = true; }
+      z.x = (px + drag.ox) / s; z.y = (py + drag.oy) / s;
+      z.x = snapVal(z.x); z.y = snapVal(z.y);
+      clampZone(z, lab);
+      renderCanvas(); syncPropsValues(); renderStatus();
+    }
+  } else if (drag.mode === 'rotate') {
+    d = devById(drag.id);
+    if (d) {
+      if (!drag.pushed) { pushUndo(drag.undoTag); drag.pushed = true; }
+      var ang = (Math.atan2(py - drag.cy, px - drag.cx) * 180 / Math.PI) + 90;
+      if (drag.snapRot || e.shiftKey || ui.rotSnap) ang = Math.round(ang / 15) * 15;
+      d.rot = ang;
+      renderCanvas(); syncPropsValues(); renderStatus();
+    }
+  } else if (drag.mode === 'scale') {
+    d = devById(drag.id);
+    if (d) {
+      if (!drag.pushed) { pushUndo(drag.undoTag); drag.pushed = true; }
+      var dist = Math.max(1, Math.sqrt((px - drag.cx) * (px - drag.cx) + (py - drag.cy) * (py - drag.cy)));
+      var f = dist / drag.r0;
+      var w = snapDim(Math.min(drag.w0 * f, lab.width));
+      var dd = snapDim(Math.min(drag.d0 * f, lab.depth));
+      d.w = w; d.d = dd;
+      clampDevice(d, lab);
+      renderCanvas(); syncPropsValues(); renderStatus();
+    }
+  } else if (drag.mode === 'draw') {
+    var m = snapPt({ x: px / s, y: py / s });
+    drag.x1 = m.x; drag.y1 = m.y;
+    renderGhost();
+  }
+}
+function onFloorUp(e) {
+  if (!drag) return;
+  var mode = drag.mode;
+  if (mode === 'draw') {
+    removeGhost();
+    var moved = Math.sqrt(Math.pow(e.clientX - drag.sx0, 2) + Math.pow(e.clientY - drag.sy0, 2));
+    var x = Math.min(drag.x0, drag.x1), y = Math.min(drag.y0, drag.y1);
+    var w = Math.abs(drag.x1 - drag.x0), d = Math.abs(drag.y1 - drag.y0);
+    if (w >= 0.1 && d >= 0.1) {
+      var lab = currentLab();
+      pushUndo('zone-add');
+      var z = { id: uid(), name: nextZoneName(), x: x, y: y, w: w, d: d };
+      lab.zones.push(z);
+      select({ kind: 'zone', id: z.id });
+      recalc(); renderAll(); markDirty();
+      toast('已添加禁止摆放区「' + z.name + '」');
+    } else if (moved >= 6) {
+      toast('禁止区尺寸过小，已取消');
+    }
+  } else if (drag.pushed) {
+    recalc(); renderAll(); markDirty();
+  } else {
+    drag = null; return;
+  }
+  drag = null;
+}
+function renderGhost() {
+  var g = el('zone-ghost');
+  if (!g) {
+    g = document.createElement('div');
+    g.id = 'zone-ghost'; g.className = 'zone ghost';
+    el('floor').appendChild(g);
+  }
+  var x = Math.min(drag.x0, drag.x1), y = Math.min(drag.y0, drag.y1);
+  var w = Math.abs(drag.x1 - drag.x0), d = Math.abs(drag.y1 - drag.y0);
+  var s = BASE_SCALE * ui.zoom;
+  g.style.cssText = 'left:' + (x * s) + 'px;top:' + (y * s) + 'px;width:' + (w * s) + 'px;height:' + (d * s) + 'px;';
+}
+function removeGhost() {
+  var g = el('zone-ghost');
+  if (g) g.remove();
+}
+
+/* ================= 交互：缩放 ================= */
+function zoomAt(cx, cy, factor) {
+  var r = floorContentRect();
+  var fx = clamp((cx - r.left) / r.width, 0, 1);
+  var fy = clamp((cy - r.top) / r.height, 0, 1);
+  ui.zoom = clamp(ui.zoom * factor, MIN_ZOOM, MAX_ZOOM);
+  renderCanvas(); renderToolbar();
+  var r2 = floorContentRect();
+  var vp = el('viewport'), vr = vp.getBoundingClientRect();
+  vp.scrollLeft = vr.left + FLOOR_MARGIN + FLOOR_BORDER + fx * r2.width - cx;
+  vp.scrollTop = vr.top + FLOOR_MARGIN + FLOOR_BORDER + fy * r2.height - cy;
+}
+function fitView() {
+  var lab = currentLab(); var vp = el('viewport');
+  if (!lab || !vp.clientWidth) return;
+  var pad = 96;
+  var zw = Math.max(40, vp.clientWidth - pad) / lab.width;
+  var zd = Math.max(40, vp.clientHeight - pad) / lab.depth;
+  ui.zoom = clamp(Math.min(zw, zd) / BASE_SCALE, MIN_ZOOM, MAX_ZOOM);
+  renderCanvas(); renderToolbar();
+}
+
+/* ================= 交互：设备库拖入 ================= */
+function libDef(type) {
+  if (type === 'custom') {
+    var name = el('custName').value.trim() || '自定义设备';
+    return { type: 'custom', name: name, w: numIn(el('custW').value, 1, 0.05, 500), d: numIn(el('custD').value, 0.6, 0.05, 500), color: el('custColor').value || '#8D99A6' };
+  }
+  return PRESETS.filter(function (p) { return p.type === type; })[0] || PRESETS[0];
+}
+function isOverFloor(e) {
+  var r = floorContentRect();
+  return e.clientX >= r.left && e.clientX <= r.left + r.width && e.clientY >= r.top && e.clientY <= r.top + r.height;
+}
+function startLibDrag(def, e) {
+  var g = document.createElement('div');
+  g.className = 'lib-ghost';
+  g.textContent = def.name;
+  g.style.background = safeColor(def.color);
+  g.style.left = e.clientX + 'px'; g.style.top = e.clientY + 'px';
+  document.body.appendChild(g);
+  libDrag = { def: def };
+  var move = function (ev) {
+    g.style.left = ev.clientX + 'px'; g.style.top = ev.clientY + 'px';
+    el('floor').classList.toggle('drop-target', isOverFloor(ev));
+  };
+  var up = function (ev) {
+    window.removeEventListener('pointermove', move);
+    window.removeEventListener('pointerup', up);
+    window.removeEventListener('pointercancel', up);
+    g.remove();
+    el('floor').classList.remove('drop-target');
+    var def2 = libDrag && libDrag.def;
+    libDrag = null;
+    if (def2 && isOverFloor(ev)) {
+      var r = floorContentRect(), s = BASE_SCALE * ui.zoom;
+      var m = snapPt({ x: (ev.clientX - r.left) / s, y: (ev.clientY - r.top) / s });
+      addDevice(def2, m.x, m.y);
+    }
+  };
+  window.addEventListener('pointermove', move);
+  window.addEventListener('pointerup', up);
+  window.addEventListener('pointercancel', up);
+}
+
+/* ================= 弹窗 ================= */
+function openModal(title, bodyHtml, buttons) {
+  var root = el('modalRoot');
+  var btnHtml = (buttons || []).map(function (b, i) {
+    return '<button class="' + (b.cls || '') + '" data-mbtn="' + i + '">' + escapeHtml(b.label) + '</button>';
+  }).join('');
+  root.innerHTML = '<div class="modal-mask"><div class="modal" role="dialog">' +
+    '<div class="modal-head"><h3>' + escapeHtml(title) + '</h3><button class="modal-x" data-mclose>×</button></div>' +
+    '<div class="modal-body">' + bodyHtml + '</div>' +
+    '<div class="modal-btns">' + btnHtml + '</div></div></div>';
+  var close = function () { root.innerHTML = ''; };
+  root.querySelectorAll('[data-mbtn]').forEach(function (b) {
+    b.onclick = function () {
+      var def = buttons[parseInt(b.dataset.mbtn, 10)];
+      if (def && def.onClick) def.onClick(close); else close();
+    };
+  });
+  var x = root.querySelector('[data-mclose]');
+  if (x) x.onclick = close;
+  var mask = root.querySelector('.modal-mask');
+  if (mask) mask.addEventListener('click', function (e) { if (e.target === mask) close(); });
+  return close;
+}
+function confirmDialog(title, text, onOk) {
+  openModal(title, '<p class="confirm-text">' + escapeHtml(text) + '</p>',
+    [{ label: '确定', cls: 'danger', onClick: function () { onOk(); } },
+     { label: '取消', onClick: function () { } }]);
+}
+function renderSnapshotPreview(data, box) {
+  box.innerHTML = '';
+  var bw = box.clientWidth - 10, bh = box.clientHeight - 10;
+  if (bw < 60 || bh < 60) return;
+  var s = Math.min(bw / data.width, bh / data.depth, 80);
+  var floor = document.createElement('div');
+  floor.className = 'preview-floor';
+  floor.style.width = (data.width * s) + 'px';
+  floor.style.height = (data.depth * s) + 'px';
+  floor.innerHTML = '<div class="preview-grid" style="background-size:' + (0.5 * s) + 'px ' + (0.5 * s) + 'px;"></div>';
+  (data.devices || []).forEach(function (d) {
+    var div = document.createElement('div');
+    div.className = 'preview-dev';
+    div.style.cssText = 'left:' + (d.x * s) + 'px;top:' + (d.y * s) + 'px;width:' + (d.w * s) + 'px;height:' + (d.d * s) + 'px;' +
+      'background:' + safeColor(d.color) + ';transform:translate(-50%,-50%) rotate(' + d.rot + 'deg);';
+    div.title = d.name + ' (' + fmt(d.w) + '×' + fmt(d.d) + 'm)';
+    floor.appendChild(div);
+  });
+  (data.zones || []).forEach(function (z) {
+    var div = document.createElement('div');
+    div.className = 'preview-zone';
+    div.style.cssText = 'left:' + (z.x * s) + 'px;top:' + (z.y * s) + 'px;width:' + (z.w * s) + 'px;height:' + (z.d * s) + 'px;';
+    div.title = z.name;
+    floor.appendChild(div);
+  });
+  box.appendChild(floor);
+}
+function openVersionsModal() {
+  var lab = currentLab();
+  var list = versionsMap[lab.id] || [];
+  var rows = list.slice().reverse().map(function (v) {
+    return '<div class="ver-row"><span class="ver-num">v' + v.version + '</span>' +
+      '<span class="ver-time">' + escapeHtml(fmtTime(v.updatedAt)) + '</span>' +
+      '<span class="ver-count">' + (v.data.devices ? v.data.devices.length : 0) + ' 设备 · ' + (v.data.zones ? v.data.zones.length : 0) + ' 禁止区</span>' +
+      '<div class="ver-btns"><button data-prev="' + v.version + '">预览</button><button data-restore="' + v.version + '">恢复</button></div></div>';
+  }).join('');
+  if (!rows) rows = '<p class="hint">暂无历史版本。点击顶栏「保存为新版本」创建版本快照。</p>';
+  var body = '<div class="ver-wrap"><div class="ver-list">' + rows + '</div>' +
+    '<div class="ver-preview"><div id="verPreviewBox" class="ver-preview-box"><p class="hint">点击左侧「预览」查看只读快照</p></div></div></div>' +
+    '<p class="hint" style="margin-top:8px">每个实验室保留最近 ' + VERSION_LIMIT + ' 个版本；预览为只读，不会改动当前布局。</p>';
+  var close = openModal('版本历史 — ' + lab.name, body, [{ label: '关闭', onClick: function () { } }]);
+  el('modalRoot').querySelectorAll('[data-prev]').forEach(function (b) {
+    b.onclick = function () {
+      var v = list.filter(function (x) { return x.version === parseInt(b.dataset.prev, 10); })[0];
+      if (v) renderSnapshotPreview(v.data, el('verPreviewBox'));
+    };
+  });
+  el('modalRoot').querySelectorAll('[data-restore]').forEach(function (b) {
+    b.onclick = function () {
+      var v = list.filter(function (x) { return x.version === parseInt(b.dataset.restore, 10); })[0];
+      if (!v) return;
+      confirmDialog('恢复版本', '确定将「' + lab.name + '」恢复到 v' + v.version + ' 吗？当前工作区（含未保存更改）将被该版本内容替换。', function () {
+        close();
+        pushUndo('restore');
+        restoreVersion(v);
+      });
+    };
+  });
+  var first = el('modalRoot').querySelector('[data-prev]');
+  if (first) first.click();
+}
+function openExportModal() {
+  var lab = currentLab();
+  var payload = buildExport();
+  var json = JSON.stringify(payload, null, 2);
+  var fname = (lab.name || 'lab').replace(/[\\/:*?"<>|]+/g, '_') + '.json';
+  openModal('导出布局 JSON — ' + lab.name,
+    '<p class="hint">包含实验室 id / 名称 / 宽深、设备数组、禁止区、版本号与更新时间。文件可在任意浏览器（包括钉钉内）重新导入恢复布局。</p>' +
+    '<textarea id="exportText" readonly spellcheck="false"></textarea>',
+    [{ label: '下载 .json', cls: 'primary', onClick: function () { downloadFile(json, fname); } },
+     { label: '复制到剪贴板', onClick: function () { copyText(json); } },
+     { label: '关闭', onClick: function () { } }]);
+  el('exportText').value = json;
+}
+function openHelpModal() {
+  var body =
+    '<table class="kb"><tr><th>操作</th><th>方式</th></tr>' +
+    '<tr><td>移动设备 / 禁止区</td><td>鼠标或触控直接拖拽（网格吸附生效）</td></tr>' +
+    '<tr><td>旋转设备</td><td>拖拽选中设备上方的圆形手柄；按住 Shift 或勾选「角度吸附」为 15° 步进</td></tr>' +
+    '<tr><td>等比缩放</td><td>拖拽选中设备右下角的方形手柄；或在右侧输入精确尺寸</td></tr>' +
+    '<tr><td>精确参数</td><td>右侧属性面板输入 X / Y / 宽 / 深 / 角度 / 颜色</td></tr>' +
+    '<tr><td>删除</td><td><kbd>Delete</kbd> / <kbd>Backspace</kbd></td></tr>' +
+    '<tr><td>撤销 / 重做</td><td><kbd>Ctrl/Cmd+Z</kbd> / <kbd>Ctrl/Cmd+Shift+Z</kbd>（至少 30 步）</td></tr>' +
+    '<tr><td>微调位置</td><td>方向键（按吸附步长），<kbd>Shift</kbd>+方向键大步调整</td></tr>' +
+    '<tr><td>缩放视图</td><td>滚轮 / 「＋ −」按钮 / 「适应视图」</td></tr>' +
+    '<tr><td>触屏操作</td><td>选中设备后，用右侧属性面板的方向按钮与旋转按钮</td></tr></table>' +
+    '<h3 style="margin-top:12px">关于版本与钉钉部署</h3>' +
+    '<ul class="tips">' +
+    '<li>页面版本：App v' + APP_VERSION + (DEPLOY_V ? '（部署 ?v=' + escapeHtml(DEPLOY_V) + '）' : '') + '。发版时请同时修改文件内 <kbd>APP_VERSION</kbd> 与群链接 <kbd>?v=</kbd> 参数以避开缓存。</li>' +
+    '<li>布局数据保存在本机浏览器的 localStorage 中，按「设备 + 域名」隔离，不会跨设备同步；换设备请用「导出 JSON / 导入 JSON」迁移。</li>' +
+    '<li>自动保存每 0.5 秒落盘一次；「保存为新版本」创建不可变快照，每个实验室保留最近 ' + VERSION_LIMIT + ' 个。</li>' +
+    '<li>碰撞检测使用旋转矩形 SAT 算法；禁止摆放区按设备中心点判定，均为软约束（警示但不阻止摆放）。</li></ul>';
+  openModal('帮助 — 实验室设备 2D 摆放模拟器', body, [{ label: '关闭', onClick: function () { } }]);
+}
+
+/* ================= 事件绑定 ================= */
+function bindEvents() {
+  var floor = el('floor');
+  floor.addEventListener('pointerdown', onFloorDown);
+  floor.addEventListener('pointermove', onFloorMove);
+  floor.addEventListener('pointerup', onFloorUp);
+  floor.addEventListener('pointercancel', onFloorUp);
+  floor.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+  floor.addEventListener('gesturestart', function (e) { e.preventDefault(); });
+
+  el('viewport').addEventListener('wheel', function (e) {
+    e.preventDefault();
+    zoomAt(e.clientX, e.clientY, e.deltaY < 0 ? 1.1 : 1 / 1.1);
+  }, { passive: false });
+
+  /* 工具栏 */
+  el('cbGrid').addEventListener('change', function () { ui.grid = el('cbGrid').checked; renderCanvas(); saveAll(); });
+  el('selSnap').addEventListener('change', function () { ui.snap = el('selSnap').value; renderCanvas(); saveAll(); });
+  el('cbRotSnap').addEventListener('change', function () { ui.rotSnap = el('cbRotSnap').checked; saveAll(); });
+  el('btnModeSelect').addEventListener('click', function () { ui.mode = 'select'; renderToolbar(); saveAll(); });
+  el('btnModeDraw').addEventListener('click', function () {
+    ui.mode = 'draw'; renderToolbar(); saveAll();
+    toast('绘制禁止区模式：在画布上按住拖画矩形');
+  });
+  el('btnZoomIn').addEventListener('click', function () {
+    var vp = el('viewport'), r = vp.getBoundingClientRect();
+    zoomAt(r.left + r.width / 2, r.top + r.height / 2, 1.25);
+  });
+  el('btnZoomOut').addEventListener('click', function () {
+    var vp = el('viewport'), r = vp.getBoundingClientRect();
+    zoomAt(r.left + r.width / 2, r.top + r.height / 2, 0.8);
+  });
+  el('btnFit').addEventListener('click', fitView);
+
+  /* 顶栏 */
+  el('btnUndo').addEventListener('click', undo);
+  el('btnRedo').addEventListener('click', redo);
+  el('btnNewVersion').addEventListener('click', saveNewVersion);
+  el('btnVersions').addEventListener('click', openVersionsModal);
+  el('btnExport').addEventListener('click', openExportModal);
+  el('btnHelp').addEventListener('click', openHelpModal);
+  el('btnImport').addEventListener('click', function () { el('fileInput').click(); });
+  el('btnToggleLeft').addEventListener('click', function () {
+    ui.leftOpen = !ui.leftOpen; applyPanelState(); saveAll();
+  });
+  el('btnToggleRight').addEventListener('click', function () {
+    ui.rightOpen = !ui.rightOpen; applyPanelState(); saveAll();
+  });
+
+  /* 实验室管理 */
+  el('btnCreateLab').addEventListener('click', createLab);
+  el('btnLabApply').addEventListener('click', applyLabEdit);
+  el('labsList').addEventListener('click', function (e) {
+    var del = e.target.closest('[data-ldel]');
+    if (del) {
+      var lab = labs.filter(function (l) { return l.id === del.dataset.ldel; })[0];
+      if (lab) confirmDialog('删除实验室', '确定删除「' + lab.name + '」吗？该实验室的所有布局与版本历史将被清除。', function () { deleteLab(lab.id); });
+      return;
+    }
+    var row = e.target.closest('[data-lid]');
+    if (row) switchLab(row.dataset.lid);
+  });
+  el('zonesList').addEventListener('click', function (e) {
+    var del = e.target.closest('[data-zdel]');
+    if (del) {
+      var z = zoneById(del.dataset.zdel);
+      if (z) confirmDialog('删除禁止区', '确定删除「' + z.name + '」吗？', function () {
+        pushUndo('zone-del');
+        var lab = currentLab();
+        lab.zones = lab.zones.filter(function (x) { return x.id !== z.id; });
+        if (selZone(z.id)) select(null);
+        recalc(); renderAll(); markDirty();
+        toast('已删除禁止区「' + z.name + '」');
+      });
+      return;
+    }
+    var row = e.target.closest('[data-zid]');
+    if (row) { select({ kind: 'zone', id: row.dataset.zid }); renderAll(); }
+  });
+
+  /* 设备库：点击添加 + 拖入场景 */
+  el('libList').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-add]');
+    if (b) addDevice(libDef(b.dataset.add), null, null);
+  });
+  el('libList').addEventListener('pointerdown', function (e) {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    var row = e.target.closest('.lib-row');
+    if (!row) return;
+    if (e.target.closest('input,select,button')) return;
+    e.preventDefault();
+    startLibDrag(libDef(row.dataset.type), e);
+  });
+
+  /* 属性面板 */
+  el('pdDelete').addEventListener('click', deleteSelection);
+  el('pzDelete').addEventListener('click', deleteSelection);
+  el('pdName').addEventListener('input', function () {
+    var d = selectedDevice(); if (!d) return;
+    pushUndo('prop-name');
+    d.name = el('pdName').value;
+    renderCanvas(); renderStatus(); markDirty();
+  });
+  el('pdType').addEventListener('change', function () {
+    var d = selectedDevice(); if (!d) return;
+    pushUndo('prop-type');
+    d.type = el('pdType').value;
+    var p = PRESETS.filter(function (x) { return x.type === d.type; })[0];
+    if (p) { d.name = p.name; d.color = p.color; }
+    recalc(); renderAll(); markDirty();
+  });
+  el('pdColor').addEventListener('input', function () {
+    var d = selectedDevice(); if (!d) return;
+    pushUndo('prop-color');
+    d.color = el('pdColor').value;
+    renderCanvas(); markDirty();
+  });
+  bindNumInput('pdX', function (d, v) { d.x = v; clampDevice(d, currentLab()); }, 'prop-x');
+  bindNumInput('pdY', function (d, v) { d.y = v; clampDevice(d, currentLab()); }, 'prop-y');
+  bindNumInput('pdW', function (d, v) { d.w = clamp(v, 0.2, currentLab().width); clampDevice(d, currentLab()); }, 'prop-w');
+  bindNumInput('pdD', function (d, v) { d.d = clamp(v, 0.2, currentLab().depth); clampDevice(d, currentLab()); }, 'prop-d');
+  bindNumInput('pdRot', function (d, v) { d.rot = v; }, 'prop-rot');
+  el('pdRot').addEventListener('change', function () {
+    var d = selectedDevice(); if (!d) return;
+    d.rot = angleShow(d.rot);
+    recalc(); renderCanvas(); renderStatus(); markDirty();
+  });
+  el('pzName').addEventListener('input', function () {
+    var z = selectedZone(); if (!z) return;
+    pushUndo('prop-zname');
+    z.name = el('pzName').value;
+    renderCanvas(); renderZonesList(); renderStatus(); markDirty();
+  });
+  bindNumInput('pzX', function (z, v) { z.x = v; clampZone(z, currentLab()); }, 'prop-zx');
+  bindNumInput('pzY', function (z, v) { z.y = v; clampZone(z, currentLab()); }, 'prop-zy');
+  bindNumInput('pzW', function (z, v) { z.w = clamp(v, 0.1, currentLab().width); clampZone(z, currentLab()); }, 'prop-zw');
+  bindNumInput('pzD', function (z, v) { z.d = clamp(v, 0.1, currentLab().depth); clampZone(z, currentLab()); }, 'prop-zd');
+
+  /* 触控 D-pad */
+  el('touchpad').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-dp]');
+    if (!b) return;
+    var step = parseFloat(el('dpStep').value) || 0.1;
+    var act = b.dataset.dp;
+    if (act === 'up') nudge(0, -step);
+    else if (act === 'down') nudge(0, step);
+    else if (act === 'left') nudge(-step, 0);
+    else if (act === 'right') nudge(step, 0);
+    else if (act === 'rot-') rotNudge(-15);
+    else if (act === 'rot+') rotNudge(15);
+  });
+
+  /* 导入文件 */
+  el('fileInput').addEventListener('change', function (e) {
+    var f = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if (!f) return;
+    var reader = new FileReader();
+    reader.onload = function () {
+      var labData;
+      try { labData = normalizeImport(JSON.parse(reader.result)); }
+      catch (err) { toast('导入失败：' + err.message); return; }
+      var summary = '<p>文件内容：</p><ul class="tips"><li>实验室名称：' + escapeHtml(labData.name) + '</li>' +
+        '<li>尺寸：' + fmt(labData.width) + ' m × ' + fmt(labData.depth) + ' m</li>' +
+        '<li>设备：' + labData.devices.length + ' 个</li>' +
+        '<li>禁止区：' + labData.zones.length + ' 个</li>' +
+        '<li>原版本号：v' + labData.version + '</li></ul>';
+      openModal('导入布局 JSON', summary,
+        [{ label: '导入为新实验室', cls: 'primary', onClick: function () { importAsNew(labData); } },
+         { label: '覆盖当前实验室', onClick: function () { importOverwrite(labData); } },
+         { label: '取消', onClick: function () { } }]);
+    };
+    reader.onerror = function () { toast('文件读取失败'); };
+    reader.readAsText(f);
+  });
+
+  /* 键盘 */
+  window.addEventListener('keydown', function (e) {
+    var root = el('modalRoot');
+    if (root.firstChild) {
+      if (e.key === 'Escape') root.innerHTML = '';
+      return;
+    }
+    var t = e.target;
+    if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return;
+    var mod = e.ctrlKey || e.metaKey;
+    if (mod && (e.key === 'z' || e.key === 'Z')) { e.preventDefault(); if (e.shiftKey) redo(); else undo(); return; }
+    if (mod && (e.key === 'y' || e.key === 'Y')) { e.preventDefault(); redo(); return; }
+    if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); deleteSelection(); return; }
+    var map = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+    if (map[e.key] && selection && selection.kind === 'device') {
+      e.preventDefault();
+      var small = parseFloat(ui.snap) || 0.1;
+      var step = e.shiftKey ? Math.max(small * 5, 0.5) : small;
+      nudge(map[e.key][0] * step, map[e.key][1] * step);
+    } else if (e.key === 'Escape') {
+      select(null); if (ui.mode !== 'select') { ui.mode = 'select'; renderToolbar(); }
+      renderAll();
+    }
+  });
+
+  window.addEventListener('beforeunload', saveAll);
+  document.addEventListener('visibilitychange', function () { if (document.hidden) saveAll(); });
+}
+function bindNumInput(id, apply, tag) {
+  el(id).addEventListener('input', function () {
+    var d = selectedDevice(), z = selectedZone();
+    var target = id.indexOf('pz') === 0 ? z : d;
+    if (!target) return;
+    var v = parseFloat(el(id).value);
+    if (!isFinite(v)) return;
+    pushUndo(tag);
+    apply(target, v);
+    recalc(); renderCanvas(); renderStatus(); markDirty();
+  });
+}
+function applyPanelState() {
+  document.body.classList.toggle('left-open', !!ui.leftOpen);
+  document.body.classList.toggle('left-hidden', !ui.leftOpen);
+  document.body.classList.toggle('right-open', !!ui.rightOpen);
+  document.body.classList.toggle('right-hidden', !ui.rightOpen);
+}
+
+/* ================= 初始化 ================= */
+function init() {
+  var firstRun = loadAll();
+  if (!ui._inited) {
+    ui._inited = true;
+    if (window.innerWidth < 860) { ui.leftOpen = false; ui.rightOpen = false; }
+  }
+  applyPanelState();
+  renderLibrary();
+  renderAll();
+  bindEvents();
+  if (!storageOk) toast('⚠ 本地存储不可用：布局将无法保存，请检查浏览器隐私设置');
+  else if (firstRun) toast('已创建默认实验室（8m × 6m），试试从左侧设备库添加设备');
+  else toast('已从本地恢复上次布局');
+}
+init();
+</script>
+</body>
+</html>
