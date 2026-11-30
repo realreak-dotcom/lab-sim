@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
@@ -199,6 +199,7 @@ h3{font-size:12px;margin:10px 0 6px;color:#45525f}
 .dp-c select{width:56px;font-size:11px;padding:2px 4px}
 .rot-row{display:flex;gap:6px;margin-top:4px}
 .rot-row button{flex:1;font-size:11px}
+.rot-row.rot90 button{font-weight:600;color:#1e4a9e;border-color:#c3d6f5;background:#f2f7ff}
 
 /* ================= 状态栏 / 提示 / 弹窗 ================= */
 #statusbar{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:6px 14px;background:var(--panel);border-top:1px solid var(--border);font-size:12px;flex:none}
@@ -354,6 +355,7 @@ body.right-hidden #right{display:none}
         <li>点击空白处取消选中</li>
         <li><kbd>Delete</kbd> 删除 · <kbd>Ctrl+Z</kbd> 撤销 · <kbd>Ctrl+Shift+Z</kbd> 重做</li>
         <li>方向键微调位置，<kbd>Shift</kbd>+方向键大步调整</li>
+        <li>选中设备后按 <kbd>R</kbd> 快速旋转 90°（<kbd>Shift</kbd>+<kbd>R</kbd> 反向），或用右侧「⟲ 90° / ⟳ 90°」按钮</li>
         <li>滚轮 / 「＋ −」缩放，「适应视图」回到全览</li>
         <li>触屏设备：选中设备后使用右侧方向按钮与旋转按钮</li>
       </ul>
@@ -394,6 +396,10 @@ body.right-hidden #right{display:none}
           <button data-dp="rot-">⟲ 逆时针 15°</button>
           <button data-dp="rot+">⟳ 顺时针 15°</button>
         </div>
+        <div class="rot-row rot90">
+          <button data-dp="rotm90" title="快捷键：Shift+R">⟲ 90°</button>
+          <button data-dp="rotp90" title="快捷键：R">⟳ 90°</button>
+        </div>
       </div>
     </div>
     <div class="card" id="propsZone" hidden>
@@ -432,7 +438,7 @@ body.right-hidden #right{display:none}
  * ===================================================================== */
 
 /* ================= 常量 ================= */
-var APP_VERSION = '1.6.3';                 // 发版时请修改，并与钉钉群链接 ?v= 参数保持一致
+var APP_VERSION = '1.6.4';                 // 发版时请修改，并与钉钉群链接 ?v= 参数保持一致
 var BASE_SCALE = 60;                        // 100% 缩放时每米对应的像素
 var FLOOR_MARGIN = 32;                      // 画布内留白
 var FLOOR_BORDER = 3;                       // 地面边界墙线宽
@@ -1441,10 +1447,16 @@ function nudge(dx, dy, tag) {
   clampDevice(d, currentLab());
   recalc(); renderCanvas(); syncPropsValues(); renderStatus(); markDirty();
 }
+function normDeg(a) {
+  a = ((a % 360) + 360) % 360;
+  if (a > 180) a -= 360;
+  return a;
+}
 function rotNudge(deg) {
   var d = selectedDevice(); if (!d) return;
   pushUndo('rotate');
-  d.rot += deg;
+  d.rot = normDeg(d.rot + deg);
+  clampDevice(d, currentLab());
   recalc(); renderCanvas(); syncPropsValues(); renderStatus(); markDirty();
 }
 
@@ -2039,6 +2051,7 @@ function openHelpModal() {
     '<table class="kb"><tr><th>操作</th><th>方式</th></tr>' +
     '<tr><td>移动设备 / 禁止区</td><td>鼠标或触控直接拖拽（网格吸附生效）</td></tr>' +
     '<tr><td>旋转设备</td><td>拖拽选中设备上方的圆形手柄；按住 Shift 或勾选「角度吸附」为 15° 步进</td></tr>' +
+    '<tr><td>快速旋转 90°</td><td>选中设备后按 <kbd>R</kbd>（顺时针 90°）/<kbd>Shift+R</kbd>（逆时针 90°）；或点右侧属性面板的「⟲ 90°」「⟳ 90°」按钮</td></tr>' +
     '<tr><td>等比缩放</td><td>拖拽选中设备右下角的方形手柄；或在右侧输入精确尺寸</td></tr>' +
     '<tr><td>精确参数</td><td>右侧属性面板输入 X / Y / 宽 / 深 / 角度 / 颜色</td></tr>' +
     '<tr><td>删除</td><td><kbd>Delete</kbd> / <kbd>Backspace</kbd></td></tr>' +
@@ -2211,8 +2224,8 @@ function bindEvents() {
   bindNumInput('pzW', function (z, v) { z.w = clamp(v, 0.1, currentLab().width); clampZone(z, currentLab()); }, 'prop-zw');
   bindNumInput('pzD', function (z, v) { z.d = clamp(v, 0.1, currentLab().depth); clampZone(z, currentLab()); }, 'prop-zd');
 
-  /* 触控 D-pad */
-  el('touchpad').addEventListener('click', function (e) {
+  /* 触控 D-pad + 旋转按钮（绑定到整个设备属性卡，覆盖 15°/90° 按钮） */
+  el('propsDevice').addEventListener('click', function (e) {
     var b = e.target.closest('[data-dp]');
     if (!b) return;
     var step = parseFloat(el('dpStep').value) || 0.1;
@@ -2223,6 +2236,8 @@ function bindEvents() {
     else if (act === 'right') nudge(step, 0);
     else if (act === 'rot-') rotNudge(-15);
     else if (act === 'rot+') rotNudge(15);
+    else if (act === 'rotm90') rotNudge(-90);
+    else if (act === 'rotp90') rotNudge(90);
   });
 
   /* 导入文件 */
@@ -2268,6 +2283,10 @@ function bindEvents() {
       var small = parseFloat(ui.snap) || 0.1;
       var step = e.shiftKey ? Math.max(small * 5, 0.5) : small;
       nudge(map[e.key][0] * step, map[e.key][1] * step);
+    } else if ((e.key === 'r' || e.key === 'R') && selection && selection.kind === 'device') {
+      e.preventDefault();
+      rotNudge(e.shiftKey ? -90 : 90);
+      toast('已旋转 ' + (e.shiftKey ? '−90°' : '90°'));
     } else if (e.key === 'Escape') {
       select(null); if (ui.mode !== 'select') { ui.mode = 'select'; renderToolbar(); }
       renderAll();
@@ -2315,6 +2334,7 @@ init();
 </script>
 </body>
 </html>
+
 
 
 
