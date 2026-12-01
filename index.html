@@ -67,9 +67,16 @@ h3{font-size:12px;margin:10px 0 6px;color:#45525f}
 .hint{font-size:11px;color:var(--muted);margin:4px 0 8px}
 .sub-block{border-top:1px dashed var(--border);margin-top:10px;padding-top:8px}
 .list{display:flex;flex-direction:column;gap:5px;margin-top:8px}
-.lab-row{display:flex;align-items:center;justify-content:space-between;gap:6px;border:1px solid var(--border);border-radius:7px;padding:6px 8px;cursor:pointer}
-.lab-row:hover{background:#f6f8fb}
-.lab-row.active{background:#e8f0fe;border-color:var(--accent)}
+.lab-row{display:flex;align-items:center;justify-content:space-between;gap:6px;border:1px solid var(--border);border-left-width:3px;border-radius:7px;padding:6px 8px;cursor:pointer}
+.lab-row:hover{filter:brightness(.97)}
+.lab-row.t0{background:#eaf1ff;border-color:#c9dbfb;border-left-color:#4c8df6}
+.lab-row.t1{background:#eaf8f0;border-color:#c9e8d7;border-left-color:#3aa76d}
+.lab-row.t2{background:#fff4e4;border-color:#f2ddbc;border-left-color:#e09a3c}
+.lab-row.t3{background:#f1eefe;border-color:#dcd4f7;border-left-color:#7c5cbf}
+.lab-row.t4{background:#fdeeee;border-color:#f1d2d2;border-left-color:#d9534f}
+.lab-row.t5{background:#e9f8fb;border-color:#c8e9f0;border-left-color:#2ba3b8}
+.lab-row.active{background:#d6e6ff;border-color:var(--accent);border-left-color:var(--accent);box-shadow:0 0 0 2px rgba(47,111,237,.22)}
+.lab-row.active b{color:#153e8a}
 /* 实验室分组 */
 .lab-group-head{display:flex;align-items:center;gap:5px;margin:8px 0 4px;padding:3px 6px;border-radius:6px;background:#f0f3f7;color:#405060;font-size:11px;font-weight:600;cursor:pointer;user-select:none}
 .lab-group-head:hover{background:#e7ecf3}
@@ -269,6 +276,23 @@ h3{font-size:12px;margin:10px 0 6px;color:#45525f}
 .rot-row.rot90 button{font-weight:600;color:#1e4a9e;border-color:#c3d6f5;background:#f2f7ff}
 
 /* ================= 状态栏 / 提示 / 弹窗 ================= */
+/* 侧栏拖拽分隔条 */
+.splitter{width:7px;flex:none;cursor:col-resize;position:relative;z-index:11;background:transparent}
+.splitter:hover,.splitter.dragging{background:rgba(47,111,237,.16)}
+.splitter::after{content:'';position:absolute;top:50%;left:2px;width:3px;height:34px;margin-top:-17px;background:#c7d0dc;border-radius:2px}
+.splitter:hover::after,.splitter.dragging::after{background:var(--accent)}
+body.left-hidden #splitLeft{display:none}
+body.right-hidden #splitRight{display:none}
+#btnModeMeasure.on{background:var(--accent);border-color:var(--accent);color:#fff}
+/* 模型库分类标题 */
+.lib-cat{font-size:11px;font-weight:600;color:#45525f;margin:8px 0 4px;padding-left:2px;border-left:3px solid var(--accent);padding:1px 0 1px 6px}
+.lib-row[data-fixdraw]{cursor:pointer}
+/* 量尺 */
+#measureLayer{position:absolute;left:0;top:0;right:0;bottom:0;pointer-events:none;z-index:9}
+.meas-line{position:absolute;height:2px;background:#d9534f;transform-origin:0 50%;box-shadow:0 0 0 1px rgba(255,255,255,.7)}
+.meas-dot{position:absolute;width:8px;height:8px;border-radius:50%;background:#d9534f;border:2px solid #fff;transform:translate(-50%,-50%)}
+.meas-label{position:absolute;transform:translate(-50%,-50%);background:rgba(255,255,255,.96);border:1px solid #d9534f;color:#b23b3e;font-size:11px;font-weight:600;padding:2px 7px;border-radius:5px;white-space:nowrap;box-shadow:0 2px 6px rgba(15,23,42,.15)}
+.meas-label small{font-weight:400;color:#7a8494;margin-left:4px}
 /* 多人/多标签冲突提示条 */
 #conflictBar{position:fixed;left:50%;top:46px;transform:translateX(-50%);z-index:1400;display:flex;align-items:center;gap:10px;flex-wrap:wrap;max-width:min(860px,94vw);background:#fff8e6;border:1px solid #f0c36d;color:#7a5410;border-radius:9px;padding:8px 12px;font-size:12px;box-shadow:0 6px 22px rgba(15,23,42,.18)}
 #conflictBar[hidden]{display:none}
@@ -394,14 +418,24 @@ body.right-hidden #right{display:none}
       </div>
     </section>
     <section class="card card-lib">
-      <h2>🔌 设备库</h2>
-      <p class="hint">点击「＋」添加到实验室中心（自动寻找空位）；按住条目可拖入场景任意位置。</p>
-      <div id="libList"></div>
-    </section>
-    <section class="card card-fix">
-      <h2>🚪 门窗 / 隔板 / 排风管</h2>
-      <p class="hint">工具栏切到「门 / 窗 / 隔板 / 排风管」后，在画布上沿墙或房间内拖画；已添加的设施可点选改尺寸、角度、类型或删除。</p>
-      <div id="fixturesList" class="list"></div>
+      <h2>🧰 模型库</h2>
+      <p class="hint">先选分类快速定位模型：实验设备的「＋」加入画布（也可拖入场景）；门/窗/隔板/排风管的「✎」切到绘制模式后在画布拖画。</p>
+      <div class="field"><label>分类</label>
+        <select id="modelCat">
+          <option value="all">全部模型</option>
+          <option value="device">实验设备</option>
+          <option value="door">🚪 门</option>
+          <option value="window">🪟 窗</option>
+          <option value="partition">🧱 隔板</option>
+          <option value="duct">🌀 排风管</option>
+          <option value="column">🧱 结构柱</option>
+        </select>
+      </div>
+      <div id="modelList"></div>
+      <div class="sub-block">
+        <h3>已放置的设施</h3>
+        <div id="fixturesList" class="list"></div>
+      </div>
     </section>
     <section class="card card-zone">
       <h2>🚫 禁止摆放区</h2>
@@ -409,6 +443,7 @@ body.right-hidden #right{display:none}
       <div id="zonesList" class="list"></div>
     </section>
   </aside>
+  <div id="splitLeft" class="splitter" title="拖动调整左侧栏宽度"></div>
 
   <!-- ============ 中间：画布 ============ -->
   <div id="canvasWrap">
@@ -436,6 +471,7 @@ body.right-hidden #right{display:none}
         <button id="btnModePartition" title="拖画隔板 / 隔墙">🧱 隔板</button>
         <button id="btnModeDuct" title="拖画排风管">🌀 排风管</button>
       </div>
+      <button id="btnModeMeasure" title="量尺：在画布上拖拽测量距离（Esc 清除）">📏 量尺</button>
       <span class="sep"></span>
       <button id="btnZoomOut" title="缩小">−</button>
       <span id="zoomLabel" class="zoom-label">100%</span>
@@ -449,6 +485,7 @@ body.right-hidden #right{display:none}
     </div>
   </div>
 
+  <div id="splitRight" class="splitter" title="拖动调整右侧栏宽度"></div>
   <!-- ============ 右侧：属性面板 ============ -->
   <aside id="right">
     <div class="card" id="propsNone">
@@ -588,7 +625,7 @@ body.right-hidden #right{display:none}
  * ===================================================================== */
 
 /* ================= 常量 ================= */
-var APP_VERSION = '1.9.2';                 // 发版时请修改，并与钉钉群链接 ?v= 参数保持一致
+var APP_VERSION = '2.0.0';                 // 发版时请修改，并与钉钉群链接 ?v= 参数保持一致
 var BASE_SCALE = 60;                        // 100% 缩放时每米对应的像素
 var FLOOR_MARGIN = 32;                      // 画布内留白
 var FLOOR_BORDER = 3;                       // 地面边界墙线宽
@@ -819,7 +856,7 @@ var versionsMap = {};        // labId -> [{version,updatedAt,data:{name,width,de
 var selection = null;        // {kind:'device'|'zone', id}
 var ui = {
   grid: true, snap: '0.1', rotSnap: false, mode: 'select',
-  zoom: 1, currentLabId: null, leftOpen: true, rightOpen: true, _inited: false, collapsed: {}
+  zoom: 1, currentLabId: null, leftOpen: true, rightOpen: true, leftW: 252, rightW: 262, _inited: false, collapsed: {}
 };
 var undoStack = [], redoStack = [];
 var overlapPairs = [], zoneWarnings = [], cutWarnings = [], overlapIds = {}, zoneWarnIds = {};
@@ -829,6 +866,7 @@ var lastUndoTag = null, lastUndoTime = 0;
 /* 多标签 / 多人覆盖保护 */
 var TAB_ID = 'tab' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 var conflictStale = false, conflictBC = null, conflictAt = 0;
+var measure = null;   // 量尺：{x0,y0,x1,y1}（米）
 
 function currentLab() { return labs.filter(function (l) { return l.id === currentLabId; })[0] || labs[0]; }
 /* 由实验室名称推断分组：如「教研楼 1 层 105」→「教研楼 1 层」，无法识别则归入「我的实验室」 */
@@ -1155,6 +1193,7 @@ function loadAll() {
     l._maxVersion = Math.max(l._maxVersion | 0, l.version);
     if (typeof l.group !== 'string' || !l.group.trim()) l.group = deriveLabGroup(l.name);
     l.columns = Array.isArray(l.columns) ? l.columns : [];
+    l.columns.forEach(function (cc) { if (!cc.id) cc.id = uid(); });
     l.extras = Array.isArray(l.extras) ? l.extras : [];
     l.fixtures = Array.isArray(l.fixtures) ? l.fixtures : [];
   });
@@ -1362,7 +1401,7 @@ function normalizeImport(obj) {
   if (!lab.group) lab.group = deriveLabGroup(lab.name);
   if (Array.isArray(src.columns)) {
     lab.columns = src.columns.filter(function (c) { return c && typeof c.x === 'number' && typeof c.y === 'number'; }).map(function (c) {
-      return { x: numIn(c.x, 0, 0, lab.width), y: numIn(c.y, 0, 0, lab.depth), w: numIn(c.w, 0.6, 0.2, 3), d: numIn(c.d, 0.6, 0.2, 3) };
+      return { id: (typeof c.id === 'string' ? c.id : uid()), x: numIn(c.x, 0, 0, lab.width), y: numIn(c.y, 0, 0, lab.depth), w: numIn(c.w, 0.6, 0.2, 3), d: numIn(c.d, 0.6, 0.2, 3) };
     });
   }
   if (Array.isArray(src.fixtures)) {
@@ -1452,9 +1491,9 @@ function createLabFromPreset(p) {
       // 环扇房间柱子用极坐标（r=到大圆厅圆心距离，a=相对房间中线角度）
       var rad = (c.a || 0) * Math.PI / 180;
       var cx0 = bb.w / 2, cy0 = bb.d + shape.rIn;
-      cols.push({ x: cx0 + c.r * Math.sin(rad), y: cy0 - c.r * Math.cos(rad), w: c.w || 0.65, d: c.d || 0.65 });
+      cols.push({ id: uid(), x: cx0 + c.r * Math.sin(rad), y: cy0 - c.r * Math.cos(rad), w: c.w || 0.65, d: c.d || 0.65 });
     } else if (typeof c.x === 'number' && typeof c.y === 'number') {
-      cols.push({ x: c.x, y: c.y, w: c.w || 0.6, d: c.d || 0.6 });
+      cols.push({ id: uid(), x: c.x, y: c.y, w: c.w || 0.6, d: c.d || 0.6 });
     }
   });
   var lab = { id: uid(), name: name, group: p[0] + ' ' + p[1] + ' 层', width: bb.w, depth: bb.d, shape: shape, columns: cols, extras: [], fixtures: [], devices: [], zones: [], version: 1, _maxVersion: 1, updatedAt: nowISO() };
@@ -1565,7 +1604,7 @@ function renderTemplateList() {
 function createLabFromTemplate(t) {
   var name = t.building + ' ' + t.floor + ' 层 ' + t.room + '（布局 ' + (t.version || '') + '）';
   var cols = (t.columns || []).map(function (c) {
-    return { x: numIn(c.x, 0, 0, t.width), y: numIn(c.y, 0, 0, t.depth), w: numIn(c.w, 0.6, 0.2, 3), d: numIn(c.d, 0.6, 0.2, 3) };
+    return { id: uid(), x: numIn(c.x, 0, 0, t.width), y: numIn(c.y, 0, 0, t.depth), w: numIn(c.w, 0.6, 0.2, 3), d: numIn(c.d, 0.6, 0.2, 3) };
   });
   var lab = { id: uid(), name: name, group: t.building + ' ' + t.floor + ' 层', width: numIn(t.width, 10, 1, 100), depth: numIn(t.depth, 8, 1, 100), shape: null, columns: cols, extras: [], fixtures: [], devices: [], zones: [], version: 1, _maxVersion: 1, updatedAt: nowISO() };
   (t.devices || []).forEach(function (d) {
@@ -1892,6 +1931,7 @@ function renderToolbar() {
     var btn = el('btnMode' + k.charAt(0).toUpperCase() + k.slice(1));
     if (btn) btn.classList.toggle('on', ui.mode === k);
   });
+  if (el('btnModeMeasure')) el('btnModeMeasure').classList.toggle('on', ui.mode === 'measure');
   el('btnUndo').disabled = !undoStack.length;
   el('btnRedo').disabled = !redoStack.length;
 }
@@ -1944,12 +1984,16 @@ function renderLabsList() {
     groups[g].push(l);
   });
   var html = '';
-  order.forEach(function (g) {
+  var GROUP_COLORS = ['#4c8df6', '#3aa76d', '#e09a3c', '#7c5cbf', '#d9534f', '#2ba3b8'];
+  var GROUP_TINTS = ['#eaf1ff', '#eaf8f0', '#fff4e4', '#f1eefe', '#fdeeee', '#e9f8fb'];
+  order.forEach(function (g, gi) {
     var collapsed = !!(ui.collapsed && ui.collapsed[g]);
-    html += '<div class="lab-group-head" data-group="' + escapeHtml(g) + '" title="点击展开/折叠分组"><span class="chev">' + (collapsed ? '▶' : '▼') + '</span>' + escapeHtml(g) + '<span class="cnt">' + groups[g].length + '</span></div>';
+    var gc = GROUP_COLORS[gi % GROUP_COLORS.length];
+    var gt = GROUP_TINTS[gi % GROUP_TINTS.length];
+    html += '<div class="lab-group-head" data-group="' + escapeHtml(g) + '" title="点击展开/折叠分组" style="background:' + gt + ';color:' + gc + '"><span class="chev" style="color:' + gc + '">' + (collapsed ? '▶' : '▼') + '</span>' + escapeHtml(g) + '<span class="cnt" style="color:' + gc + '">' + groups[g].length + '</span></div>';
     html += '<div class="lab-group-body' + (collapsed ? ' hidden' : '') + '">';
     groups[g].forEach(function (l) {
-      var cls = 'lab-row' + (l.id === currentLabId ? ' active' : '');
+      var cls = 'lab-row t' + (gi % 6) + (l.id === currentLabId ? ' active' : '');
       html += '<div class="' + cls + '" data-lid="' + l.id + '">' +
         '<div class="lab-row-main"><b>' + escapeHtml(l.name) + '</b>' +
         '<span>' + fmt(l.width) + 'm × ' + fmt(l.depth) + 'm · ' + fmt(labAreaInfo(l).total) + '㎡ · v' + l.version + ' · ' + l.devices.length + ' 设备</span></div>' +
@@ -1997,26 +2041,45 @@ function renderLabsList() {
   renderAreaInfo(l);
 }
 function renderLibrary() {
-  var box = el('libList'), html = '';
-  PRESETS.forEach(function (p) {
-    if (p.type === 'custom') return;
-    html += '<div class="lib-row" data-type="' + p.type + '">' +
+  var box = el('modelList');
+  if (!box) return;
+  var cat = el('modelCat') ? el('modelCat').value : 'all';
+  var html = '';
+  function devRow(p) {
+    return '<div class="lib-row" data-type="' + p.type + '">' +
       '<span class="swatch" style="background:' + p.color + '"></span>' +
       '<div class="lib-info"><b>' + p.name + '</b><span>' + fmt(p.w) + ' × ' + fmt(p.d) + ' m</span></div>' +
       '<button class="add-btn" data-add="' + p.type + '" title="添加到实验室中心">＋</button></div>';
+  }
+  if (cat === 'all' || cat === 'device') {
+    html += '<div class="lib-cat">实验设备</div>';
+    PRESETS.forEach(function (p) { if (p.type === 'custom') return; html += devRow(p); });
+    var c = PRESETS.filter(function (p) { return p.type === 'custom'; })[0];
+    html += devRow(c) + '<div class="custom-fields">' +
+      '<div class="field"><label>名称</label><input id="custName" value="' + escapeHtml(c.name) + '"></div>' +
+      '<div class="grid3">' +
+      '<div class="field"><label>宽 (m)</label><input id="custW" type="number" min="0.2" step="0.1" value="' + c.w + '"></div>' +
+      '<div class="field"><label>深 (m)</label><input id="custD" type="number" min="0.2" step="0.1" value="' + c.d + '"></div>' +
+      '<div class="field"><label>颜色</label><input id="custColor" type="color" value="' + c.color + '"></div>' +
+      '</div></div>';
+  }
+  var FIX_SWATCH = { door: '#c9a27a', window: '#8cc8f5', partition: '#6b7684', duct: '#b7c2cd' };
+  ['door', 'window', 'partition', 'duct'].forEach(function (k) {
+    if (cat !== 'all' && cat !== k) return;
+    var meta = FIX_META[k];
+    html += '<div class="lib-cat">' + meta.label + '（构造设施）</div>';
+    html += '<div class="lib-row" data-fixrow="' + k + '">' +
+      '<span class="swatch" style="background:' + FIX_SWATCH[k] + '"></span>' +
+      '<div class="lib-info"><b>' + meta.label + '</b><span>默认厚 ' + fmt(meta.th) + ' m · 画布拖画放置</span></div>' +
+      '<button class="add-btn" data-fixdraw="' + k + '" title="切换到「' + meta.label + '」绘制模式">✎</button></div>';
   });
-  var c = PRESETS.filter(function (p) { return p.type === 'custom'; })[0];
-  html += '<div class="lib-row" data-type="custom">' +
-    '<span class="swatch" style="background:' + c.color + '"></span>' +
-    '<div class="lib-info"><b>自定义设备</b><span>先填写尺寸，再添加或拖入</span></div>' +
-    '<button class="add-btn" data-add="custom" title="添加自定义设备">＋</button></div>' +
-    '<div class="custom-fields">' +
-    '<div class="field"><label>名称</label><input id="custName" value="' + escapeHtml(c.name) + '"></div>' +
-    '<div class="grid3">' +
-    '<div class="field"><label>宽 (m)</label><input id="custW" type="number" min="0.2" step="0.1" value="' + c.w + '"></div>' +
-    '<div class="field"><label>深 (m)</label><input id="custD" type="number" min="0.2" step="0.1" value="' + c.d + '"></div>' +
-    '<div class="field"><label>颜色</label><input id="custColor" type="color" value="' + c.color + '"></div>' +
-    '</div></div>';
+  if (cat === 'all' || cat === 'column') {
+    html += '<div class="lib-cat">结构柱</div>';
+    html += '<div class="lib-row" data-colrow="1">' +
+      '<span class="swatch" style="background:#8d99a6"></span>' +
+      '<div class="lib-info"><b>结构柱</b><span>默认 0.6 × 0.6 m · 可拖动改尺寸</span></div>' +
+      '<button class="add-btn" data-addcol="1" title="在实验室中心添加结构柱">＋</button></div>';
+  }
   box.innerHTML = html;
 }
 function renderFixturesList() {
@@ -2190,9 +2253,34 @@ function renderCanvas() {
   }
   floor.innerHTML = html;
   renderRulers();
+  renderMeasure();
 }
 function cornerHandleHtml(cx, cy, kind, title) {
   return '<div class="handle corner" data-handle="' + kind + '" title="' + title + '" style="left:' + fmt(cx - 11) + 'px;top:' + fmt(cy - 11) + 'px">⤡</div>';
+}
+/* ===== 量尺 ===== */
+function renderMeasure() {
+  var floor = el('floor');
+  if (!floor) return;
+  var layer = document.getElementById('measureLayer');
+  var m = measure;
+  if (!m) { if (layer) layer.innerHTML = ''; return; }
+  if (!layer) { layer = document.createElement('div'); layer.id = 'measureLayer'; floor.appendChild(layer); }
+  var s = BASE_SCALE * ui.zoom;
+  var x1 = m.x0 * s, y1 = m.y0 * s, x2 = m.x1 * s, y2 = m.y1 * s;
+  var dx = x2 - x1, dy = y2 - y1;
+  var distPx = Math.sqrt(dx * dx + dy * dy);
+  var len = distPx / s;
+  var ang = Math.atan2(dy, dx) * 180 / Math.PI;
+  var mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
+  var label = fmt(len) + ' m';
+  var dxm = Math.abs(m.x1 - m.x0), dym = Math.abs(m.y1 - m.y0);
+  if (dxm > 0.01 && dym > 0.01) label += '<small>' + fmt(dxm) + ' × ' + fmt(dym) + '</small>';
+  layer.innerHTML =
+    '<div class="meas-line" style="left:' + fmt(x1) + 'px;top:' + fmt(y1) + 'px;width:' + fmt(distPx) + 'px;transform:rotate(' + fmt(ang) + 'deg)"></div>' +
+    '<div class="meas-dot" style="left:' + fmt(x1) + 'px;top:' + fmt(y1) + 'px"></div>' +
+    '<div class="meas-dot" style="left:' + fmt(x2) + 'px;top:' + fmt(y2) + 'px"></div>' +
+    '<div class="meas-label" style="left:' + fmt(mx) + 'px;top:' + fmt(my) + 'px">' + label + '</div>';
 }
 /* ===== 画布边缘标尺 ===== */
 function renderRulers() {
@@ -2391,6 +2479,17 @@ function toMeters(e) {
 }
 /* 绘制手势（禁止区/补块/挖块）：在画布视口捕获阶段处理，允许画到房间外（补块外扩） */
 function onAreaDownCapture(e) {
+  if (ui.mode === 'measure') {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    if (e.target && e.target.closest && (e.target.closest('[data-kind]') || e.target.closest('[data-handle]'))) return;
+    e.preventDefault(); e.stopPropagation();
+    var m0 = snapPt(toMeters(e));
+    measure = { x0: m0.x, y0: m0.y, x1: m0.x, y1: m0.y };
+    drag = { mode: 'measure' };
+    renderMeasure();
+    try { el('viewport').setPointerCapture(e.pointerId); } catch (err) {}
+    return;
+  }
   if (!isDrawMode(ui.mode)) return;
   if (e.pointerType === 'mouse' && e.button !== 0) return;
   if (e.target && e.target.closest && (e.target.closest('[data-kind]') || e.target.closest('[data-handle]'))) return;
@@ -2506,6 +2605,10 @@ function onFloorMove(e) {
       clampZone(z, lab);
       renderCanvas(); syncPropsValues(); renderStatus();
     }
+  } else if (drag.mode === 'measure') {
+    var mm = snapPt({ x: px / s, y: py / s });
+    if (measure) { measure.x1 = mm.x; measure.y1 = mm.y; }
+    renderMeasure();
   } else if (drag.mode === 'block-move') {
     var blk2 = blockById(drag.id);
     if (blk2) {
@@ -2587,6 +2690,18 @@ function onFloorMove(e) {
 function onFloorUp(e) {
   if (!drag) return;
   var mode = drag.mode;
+  if (mode === 'measure') {
+    if (measure) {
+      var ml = Math.sqrt(Math.pow(measure.x1 - measure.x0, 2) + Math.pow(measure.y1 - measure.y0, 2));
+      if (ml < 0.05) { measure = null; }
+      else {
+        toast('量得 ' + fmt(ml) + ' m' + (Math.abs(measure.x1 - measure.x0) > 0.01 && Math.abs(measure.y1 - measure.y0) > 0.01 ? '（' + fmt(Math.abs(measure.x1 - measure.x0)) + ' × ' + fmt(Math.abs(measure.y1 - measure.y0)) + '）' : ''));
+      }
+    }
+    drag = null;
+    renderMeasure();
+    return;
+  }
   if (mode === 'draw') {
     removeGhost();
     var moved = Math.sqrt(Math.pow(e.clientX - drag.sx0, 2) + Math.pow(e.clientY - drag.sy0, 2));
@@ -2867,12 +2982,42 @@ function openHelpModal() {
 /* ================= 事件绑定 ================= */
 function bindEvents() {
   var floor = el('floor');
+  /* 侧栏拖拽调整宽度 */
+  function bindSplit(id, which) {
+    var sp = el(id); if (!sp) return;
+    sp.addEventListener('pointerdown', function (e) {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      e.preventDefault();
+      sp.classList.add('dragging');
+      var startX = e.clientX;
+      var panel = which === 'left' ? el('left') : el('right');
+      var startW = parseFloat(getComputedStyle(panel).width) || (which === 'left' ? 252 : 262);
+      var move = function (ev) {
+        var dx = ev.clientX - startX;
+        var w = which === 'left' ? startW + dx : startW - dx;
+        w = clamp(w, which === 'left' ? 200 : 230, which === 'left' ? 430 : 470);
+        if (which === 'left') ui.leftW = w; else ui.rightW = w;
+        panel.style.width = w + 'px';
+        renderRulers();
+      };
+      var up = function () {
+        sp.classList.remove('dragging');
+        document.removeEventListener('pointermove', move);
+        document.removeEventListener('pointerup', up);
+        saveAll();
+      };
+      document.addEventListener('pointermove', move);
+      document.addEventListener('pointerup', up);
+    });
+  }
+  bindSplit('splitLeft', 'left');
+  bindSplit('splitRight', 'right');
   floor.addEventListener('pointerdown', onFloorDown);
   el('viewport').addEventListener('scroll', function () { renderRulers(); });
   el('viewport').addEventListener('pointerdown', onAreaDownCapture, true);
-  el('viewport').addEventListener('pointermove', function (e) { if (drag && drag.mode === 'draw') onFloorMove(e); });
-  el('viewport').addEventListener('pointerup', function (e) { if (drag && drag.mode === 'draw') onFloorUp(e); });
-  el('viewport').addEventListener('pointercancel', function (e) { if (drag && drag.mode === 'draw') onFloorUp(e); });
+  el('viewport').addEventListener('pointermove', function (e) { if (drag && (drag.mode === 'draw' || drag.mode === 'measure')) onFloorMove(e); });
+  el('viewport').addEventListener('pointerup', function (e) { if (drag && (drag.mode === 'draw' || drag.mode === 'measure')) onFloorUp(e); });
+  el('viewport').addEventListener('pointercancel', function (e) { if (drag && (drag.mode === 'draw' || drag.mode === 'measure')) onFloorUp(e); });
   window.addEventListener('resize', function () { renderRulers(); });
   floor.addEventListener('pointermove', onFloorMove);
   floor.addEventListener('pointerup', onFloorUp);
@@ -2904,6 +3049,13 @@ function bindEvents() {
     el('btnModeCut').addEventListener('click', function () {
       ui.mode = 'cut-block'; renderToolbar(); saveAll();
       toast('挖块模式：在画布上拖画「挖块」区域（去掉地面）');
+    });
+  }
+  if (el('btnModeMeasure')) {
+    el('btnModeMeasure').addEventListener('click', function () {
+      ui.mode = 'measure'; renderToolbar(); saveAll();
+      if (measure) { measure = null; renderMeasure(); }
+      toast('量尺模式：在画布上拖拽测量距离（Esc 清除）');
     });
   }
   [['btnModeDoor', 'door', '门'], ['btnModeWindow', 'window', '窗'], ['btnModePartition', 'partition', '隔板'], ['btnModeDuct', 'duct', '排风管']].forEach(function (item) {
@@ -3025,19 +3177,39 @@ function bindEvents() {
     if (row) { select({ kind: 'zone', id: row.dataset.zid }); renderAll(); }
   });
 
-  /* 设备库：点击添加 + 拖入场景 */
-  el('libList').addEventListener('click', function (e) {
-    var b = e.target.closest('[data-add]');
-    if (b) addDevice(libDef(b.dataset.add), null, null);
-  });
-  el('libList').addEventListener('pointerdown', function (e) {
-    if (e.pointerType === 'mouse' && e.button !== 0) return;
-    var row = e.target.closest('.lib-row');
-    if (!row) return;
-    if (e.target.closest('input,select,button')) return;
-    e.preventDefault();
-    startLibDrag(libDef(row.dataset.type), e);
-  });
+  /* 模型库：分类筛选 + 点击添加 / 切绘制模式 / 添加结构柱 + 拖入场景 */
+  if (el('modelCat')) el('modelCat').addEventListener('change', function () { renderLibrary(); });
+  if (el('modelList')) {
+    el('modelList').addEventListener('click', function (e) {
+      var fd = e.target.closest('[data-fixdraw]');
+      if (fd) {
+        ui.mode = fd.dataset.fixdraw; renderToolbar(); saveAll();
+        toast('「' + FIX_META[fd.dataset.fixdraw].label + '」绘制模式：在画布上拖画');
+        return;
+      }
+      var ac = e.target.closest('[data-addcol]');
+      if (ac) {
+        var labC = currentLab();
+        pushUndo('column-add');
+        labC.columns = labC.columns || [];
+        labC.columns.push({ id: uid(), x: labC.width / 2, y: labC.depth / 2, w: 0.6, d: 0.6 });
+        select({ kind: 'column', id: labC.columns[labC.columns.length - 1].id });
+        recalc(); renderAll(); markDirty();
+        toast('已添加结构柱（可拖动 / 改尺寸）');
+        return;
+      }
+      var b = e.target.closest('[data-add]');
+      if (b) addDevice(libDef(b.dataset.add), null, null);
+    });
+    el('modelList').addEventListener('pointerdown', function (e) {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      var row = e.target.closest('.lib-row');
+      if (!row || !row.dataset.type) return;
+      if (e.target.closest('input,select,button')) return;
+      e.preventDefault();
+      startLibDrag(libDef(row.dataset.type), e);
+    });
+  }
 
   /* 属性面板 */
   el('pdDelete').addEventListener('click', deleteSelection);
@@ -3196,7 +3368,9 @@ function bindEvents() {
         }
       }
     } else if (e.key === 'Escape') {
-      select(null); if (ui.mode !== 'select') { ui.mode = 'select'; renderToolbar(); }
+      if (measure) { measure = null; renderMeasure(); }
+      select(null); if (ui.mode === 'measure') { ui.mode = 'select'; renderToolbar(); }
+      else if (ui.mode !== 'select') { ui.mode = 'select'; renderToolbar(); }
       renderAll();
     }
   });
@@ -3225,6 +3399,8 @@ function applyPanelState() {
   document.body.classList.toggle('left-hidden', !ui.leftOpen);
   document.body.classList.toggle('right-open', !!ui.rightOpen);
   document.body.classList.toggle('right-hidden', !ui.rightOpen);
+  if (el('left')) el('left').style.width = (ui.leftW || 252) + 'px';
+  if (el('right')) el('right').style.width = (ui.rightW || 262) + 'px';
   setTimeout(function () { if (typeof renderRulers === 'function') renderRulers(); }, 0);
 }
 
@@ -3248,6 +3424,16 @@ init();
 </script>
 </body>
 </html>
+
+
+
+
+
+
+
+
+
+
 
 
 
