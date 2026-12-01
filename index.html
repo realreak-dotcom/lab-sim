@@ -186,6 +186,29 @@ h3{font-size:12px;margin:10px 0 6px;color:#45525f}
 .block.cut .block-tag{color:#a63b3b}
 /* 选中非设备元素的角部缩放手柄 */
 .handle.corner{position:absolute;width:22px;height:22px;border-radius:6px;background:#fff;border:2px solid var(--accent);display:flex;align-items:center;justify-content:center;font-size:12px;color:var(--accent);z-index:7;cursor:nwse-resize;touch-action:none}
+/* 门 / 窗 / 隔板 / 排风管 */
+.fixture{position:absolute;z-index:3;touch-action:none;cursor:move;box-sizing:border-box;display:flex;align-items:center;justify-content:center}
+.fixture-inner{display:flex;align-items:center;justify-content:center;width:100%;height:100%}
+.fixture-tag{font-size:10px;font-weight:600;padding:0 4px;border-radius:3px;background:rgba(255,255,255,.85);color:#3d4a5a;white-space:nowrap;pointer-events:none}
+.fixture.door{background:#c9a27a;border:1px solid #8a6a45}
+.fixture.door .fixture-tag{color:#7a4f22}
+.fixture.window{background:rgba(140,200,245,.75);border:1px solid #4c94c9;box-shadow:inset 0 0 0 2px rgba(255,255,255,.85)}
+.fixture.window .fixture-tag{color:#1c5f8c}
+.fixture.partition{background:#6b7684;border:1px solid #4a545f}
+.fixture.partition .fixture-tag{color:#e8eef6;background:rgba(40,50,62,.65)}
+.fixture.duct{background:repeating-linear-gradient(90deg,#c2ccd6 0 8px,#aeb9c5 8px 16px);border:1px dashed #5f6b7a}
+.fixture.duct .fixture-tag{color:#41505f}
+.fixture.sel{outline:2px solid var(--accent);outline-offset:2px}
+/* 左侧「门窗/隔板/排风管」卡片 */
+.card-fix{background:#f3f0fd;border-color:#ddd4f5;border-left:3px solid #7c5cbf}
+.card-fix h2{color:#5b3fa8;border-bottom:1px solid rgba(15,23,42,.07);padding-bottom:6px}
+.fix-row{display:flex;align-items:center;justify-content:space-between;gap:6px;border:1px solid var(--border);border-radius:7px;padding:5px 8px;margin-bottom:5px;background:#fff;cursor:pointer}
+.fix-row:hover{border-color:var(--accent);background:#faf8ff}
+.fix-row.active{border-color:var(--accent);background:#f0ecfd}
+.fix-row-main{display:flex;flex-direction:column;min-width:0}
+.fix-row-main b{font-size:11px}
+.fix-row-main span{font-size:10px;color:var(--muted)}
+.fix-row .mini-del{padding:0 4px}
 
 /* 设备 */
 .dev{position:absolute;cursor:move;border:2px solid rgba(20,35,60,.3);border-radius:3px;box-shadow:0 1px 3px rgba(0,0,0,.18);touch-action:none;z-index:4}
@@ -342,6 +365,11 @@ body.right-hidden #right{display:none}
       <p class="hint">点击「＋」添加到实验室中心（自动寻找空位）；按住条目可拖入场景任意位置。</p>
       <div id="libList"></div>
     </section>
+    <section class="card card-fix">
+      <h2>🚪 门窗 / 隔板 / 排风管</h2>
+      <p class="hint">工具栏切到「门 / 窗 / 隔板 / 排风管」后，在画布上沿墙或房间内拖画；已添加的设施可点选改尺寸、角度、类型或删除。</p>
+      <div id="fixturesList" class="list"></div>
+    </section>
     <section class="card card-zone">
       <h2>🚫 禁止摆放区</h2>
       <p class="hint">在画布工具栏切换到「绘制禁止区」模式后，在画布上按住拖画矩形。设备中心进入禁区会持续警示（软约束，不阻止摆放）。</p>
@@ -369,6 +397,13 @@ body.right-hidden #right{display:none}
         <button id="btnModeCut">➖ 挖块</button>
       </div>
       <span class="sep"></span>
+      <div class="seg seg-fix">
+        <button id="btnModeDoor" title="拖画门（沿墙）">🚪 门</button>
+        <button id="btnModeWindow" title="拖画窗（沿墙）">🪟 窗</button>
+        <button id="btnModePartition" title="拖画隔板 / 隔墙">🧱 隔板</button>
+        <button id="btnModeDuct" title="拖画排风管">🌀 排风管</button>
+      </div>
+      <span class="sep"></span>
       <button id="btnZoomOut" title="缩小">−</button>
       <span id="zoomLabel" class="zoom-label">100%</span>
       <button id="btnZoomIn" title="放大">＋</button>
@@ -394,6 +429,7 @@ body.right-hidden #right{display:none}
         <li>选中设备后按 <kbd>R</kbd> 快速旋转 90°（<kbd>Shift</kbd>+<kbd>R</kbd> 反向），或用右侧「⟲ 90° / ⟳ 90°」按钮</li>
         <li>选中禁止区 / 补块 / 挖块 / 结构柱后，拖右下角 <b>⤡</b> 手柄或右侧输入框改尺寸</li>
         <li>工具栏「补块 / 挖块」可给实验室加一块地面或挖掉一块；画布上边缘和左边缘有米制标尺</li>
+        <li>工具栏「门 / 窗 / 隔板 / 排风管」：沿墙或房间内拖画；选中后改类型/尺寸/角度，R 键旋转 90°</li>
         <li>滚轮 / 「＋ −」缩放，「适应视图」回到全览</li>
         <li>触屏设备：选中设备后使用右侧方向按钮与旋转按钮</li>
       </ul>
@@ -475,6 +511,27 @@ body.right-hidden #right{display:none}
       </div>
       <button id="pcDelete" class="danger w100">🗑 删除结构柱</button>
     </div>
+    <div class="card" id="propsFixture" hidden>
+      <h2 id="pfTitle">🚪 选中门</h2>
+      <div class="field"><label>名称</label><input id="pfName" placeholder="如：主进门 / 观察窗 / 排风主管"></div>
+      <div class="field"><label>类型</label>
+        <select id="pfKind">
+          <option value="door">门</option>
+          <option value="window">窗</option>
+          <option value="partition">隔板 / 隔墙</option>
+          <option value="duct">排风管</option>
+        </select>
+      </div>
+      <div class="grid2">
+        <div class="field"><label>X (m)</label><input id="pfX" type="number" step="0.1"></div>
+        <div class="field"><label>Y (m)</label><input id="pfY" type="number" step="0.1"></div>
+        <div class="field"><label>长 (m)</label><input id="pfW" type="number" step="0.1" min="0.2"></div>
+        <div class="field"><label>厚 (m)</label><input id="pfD" type="number" step="0.05" min="0.05"></div>
+        <div class="field"><label>角度 (°)</label><input id="pfRot" type="number" step="1"></div>
+      </div>
+      <div id="pfWarnings" class="warnings"></div>
+      <button id="pfDelete" class="danger w100">🗑 删除该设施</button>
+    </div>
   </aside>
 </div>
 
@@ -498,7 +555,7 @@ body.right-hidden #right{display:none}
  * ===================================================================== */
 
 /* ================= 常量 ================= */
-var APP_VERSION = '1.7.0';                 // 发版时请修改，并与钉钉群链接 ?v= 参数保持一致
+var APP_VERSION = '1.8.0';                 // 发版时请修改，并与钉钉群链接 ?v= 参数保持一致
 var BASE_SCALE = 60;                        // 100% 缩放时每米对应的像素
 var FLOOR_MARGIN = 32;                      // 画布内留白
 var FLOOR_BORDER = 3;                       // 地面边界墙线宽
@@ -755,6 +812,18 @@ function selDev(id) { return !!(selection && selection.kind === 'device' && sele
 function selZone(id) { return !!(selection && selection.kind === 'zone' && selection.id === id); }
 function selBlock(id) { return !!(selection && selection.kind === 'block' && selection.id === id); }
 function selColumn(id) { return !!(selection && selection.kind === 'column' && selection.id === id); }
+function fixtureById(id) { return (currentLab().fixtures || []).filter(function (f) { return f.id === id; })[0] || null; }
+function selectedFixture() { return selection && selection.kind === 'fixture' ? fixtureById(selection.id) : null; }
+function selFixture(id) { return !!(selection && selection.kind === 'fixture' && selection.id === id); }
+var FIX_META = {
+  door: { label: '门', th: 0.18, name: '门' },
+  window: { label: '窗', th: 0.15, name: '窗' },
+  partition: { label: '隔板', th: 0.12, name: '隔板' },
+  duct: { label: '排风管', th: 0.4, name: '排风管' }
+};
+function isDrawMode(m) {
+  return m === 'draw' || m === 'add-block' || m === 'cut-block' || m === 'door' || m === 'window' || m === 'partition' || m === 'duct';
+}
 function select(sel) { selection = sel; }
 
 /* ================= 几何与碰撞 ================= */
@@ -898,6 +967,11 @@ function clampColumn(c, lab) {
   c.x = clamp(c.x, 0, lab.width);
   c.y = clamp(c.y, 0, lab.depth);
 }
+function clampFixture(f, lab) {
+  f.w = Math.max(0.2, f.w); f.d = Math.max(0.05, f.d);
+  f.x = clamp(f.x, -1, lab.width + 1);
+  f.y = clamp(f.y, -1, lab.depth + 1);
+}
 function collidesWithAny(d, lab) {
   var p = corners(d);
   return lab.devices.some(function (o) { return satOverlap(p, corners(o)); });
@@ -948,6 +1022,7 @@ function snapshotCurrentLab() {
     shape: l.shape ? deepClone(l.shape) : null,
     columns: deepClone(l.columns || []),
     extras: deepClone(l.extras || []),
+    fixtures: deepClone(l.fixtures || []),
     devices: deepClone(l.devices), zones: deepClone(l.zones)
   };
 }
@@ -985,6 +1060,7 @@ function applySnap(s) {
   l.shape = s.shape ? deepClone(s.shape) : null;
   l.columns = deepClone(s.columns || []);
   l.extras = deepClone(s.extras || []);
+  l.fixtures = deepClone(s.fixtures || []);
   l.devices = deepClone(s.devices); l.zones = deepClone(s.zones);
   if (typeof s.version === 'number') l.version = s.version;
   select(null);
@@ -1044,6 +1120,7 @@ function loadAll() {
     if (typeof l.group !== 'string' || !l.group.trim()) l.group = deriveLabGroup(l.name);
     l.columns = Array.isArray(l.columns) ? l.columns : [];
     l.extras = Array.isArray(l.extras) ? l.extras : [];
+    l.fixtures = Array.isArray(l.fixtures) ? l.fixtures : [];
   });
   currentLabId = labs.some(function (l) { return l.id === ui.currentLabId; }) ? ui.currentLabId : labs[0].id;
   ui.zoom = numIn(ui.zoom, 1, MIN_ZOOM, MAX_ZOOM);
@@ -1117,6 +1194,7 @@ function buildExport() {
       shape: l.shape ? deepClone(l.shape) : null,
       columns: deepClone(l.columns || []),
       extras: deepClone(l.extras || []),
+      fixtures: deepClone(l.fixtures || []),
       devices: deepClone(l.devices),
       zones: deepClone(l.zones)
     }
@@ -1194,6 +1272,13 @@ function normalizeImport(obj) {
       return { x: numIn(c.x, 0, 0, lab.width), y: numIn(c.y, 0, 0, lab.depth), w: numIn(c.w, 0.6, 0.2, 3), d: numIn(c.d, 0.6, 0.2, 3) };
     });
   }
+  if (Array.isArray(src.fixtures)) {
+    lab.fixtures = src.fixtures.filter(function (f) { return f && FIX_META[f.kind]; }).map(function (f) {
+      return { id: typeof f.id === 'string' ? f.id : uid(), kind: f.kind, name: typeof f.name === 'string' && f.name ? f.name : (FIX_META[f.kind].name),
+        x: numIn(f.x, 0, -100, 1000), y: numIn(f.y, 0, -100, 1000), w: numIn(f.w, 1, 0.2, 100), d: numIn(f.d, FIX_META[f.kind].th, 0.05, 5),
+        rot: numIn(f.rot, 0, -360, 360) };
+    });
+  }
   if (Array.isArray(src.extras)) {
     lab.extras = src.extras.filter(function (b) { return b && (b.kind === 'add' || b.kind === 'cut'); }).map(function (b) {
       return { id: typeof b.id === 'string' ? b.id : uid(), kind: b.kind, x: numIn(b.x, 0, 0, 1000), y: numIn(b.y, 0, 0, 1000), w: numIn(b.w, 1, 0.1, 1000), d: numIn(b.d, 1, 0.1, 1000) };
@@ -1240,7 +1325,7 @@ function createLab() {
   var w = numIn(el('newLabW').value, 8, 1, 100);
   var d = numIn(el('newLabD').value, 6, 1, 100);
   pushUndoAll('lab-create');
-  var lab = { id: uid(), name: name, group: group, width: w, depth: d, columns: [], extras: [], devices: [], zones: [], version: 1, _maxVersion: 1, updatedAt: nowISO() };
+  var lab = { id: uid(), name: name, group: group, width: w, depth: d, columns: [], extras: [], fixtures: [], devices: [], zones: [], version: 1, _maxVersion: 1, updatedAt: nowISO() };
   labs.push(lab);
   switchLab(lab.id, true);
   saveAll();
@@ -1263,7 +1348,7 @@ function createLabFromPreset(p) {
       cols.push({ x: c.x, y: c.y, w: c.w || 0.6, d: c.d || 0.6 });
     }
   });
-  var lab = { id: uid(), name: name, group: p[0] + ' ' + p[1] + ' 层', width: bb.w, depth: bb.d, shape: shape, columns: cols, extras: [], devices: [], zones: [], version: 1, _maxVersion: 1, updatedAt: nowISO() };
+  var lab = { id: uid(), name: name, group: p[0] + ' ' + p[1] + ' 层', width: bb.w, depth: bb.d, shape: shape, columns: cols, extras: [], fixtures: [], devices: [], zones: [], version: 1, _maxVersion: 1, updatedAt: nowISO() };
   labs.push(lab);
   switchLab(lab.id, true);
   saveAll();
@@ -1373,7 +1458,7 @@ function createLabFromTemplate(t) {
   var cols = (t.columns || []).map(function (c) {
     return { x: numIn(c.x, 0, 0, t.width), y: numIn(c.y, 0, 0, t.depth), w: numIn(c.w, 0.6, 0.2, 3), d: numIn(c.d, 0.6, 0.2, 3) };
   });
-  var lab = { id: uid(), name: name, group: t.building + ' ' + t.floor + ' 层', width: numIn(t.width, 10, 1, 100), depth: numIn(t.depth, 8, 1, 100), shape: null, columns: cols, extras: [], devices: [], zones: [], version: 1, _maxVersion: 1, updatedAt: nowISO() };
+  var lab = { id: uid(), name: name, group: t.building + ' ' + t.floor + ' 层', width: numIn(t.width, 10, 1, 100), depth: numIn(t.depth, 8, 1, 100), shape: null, columns: cols, extras: [], fixtures: [], devices: [], zones: [], version: 1, _maxVersion: 1, updatedAt: nowISO() };
   (t.devices || []).forEach(function (d) {
     lab.devices.push({
       id: uid(), type: d.type || 'custom', name: d.name || '设备',
@@ -1619,6 +1704,14 @@ function deleteSelection() {
     lab.columns = (lab.columns || []).filter(function (x) { return x.id !== cl.id; });
     select(null); recalc(); renderAll(); markDirty();
     toast('已删除结构柱');
+    return;
+  }
+  var fx = selectedFixture();
+  if (fx) {
+    pushUndo('delete-fixture');
+    lab.fixtures = (lab.fixtures || []).filter(function (x) { return x.id !== fx.id; });
+    select(null); recalc(); renderAll(); markDirty();
+    toast('已删除' + ((FIX_META[fx.kind] || FIX_META.door).label));
   }
 }
 function nudge(dx, dy, tag) {
@@ -1686,6 +1779,10 @@ function renderToolbar() {
   el('btnModeDraw').classList.toggle('on', ui.mode === 'draw');
   if (el('btnModeAdd')) el('btnModeAdd').classList.toggle('on', ui.mode === 'add-block');
   if (el('btnModeCut')) el('btnModeCut').classList.toggle('on', ui.mode === 'cut-block');
+  ['door', 'window', 'partition', 'duct'].forEach(function (k) {
+    var btn = el('btnMode' + k.charAt(0).toUpperCase() + k.slice(1));
+    if (btn) btn.classList.toggle('on', ui.mode === k);
+  });
   el('btnUndo').disabled = !undoStack.length;
   el('btnRedo').disabled = !redoStack.length;
 }
@@ -1773,6 +1870,24 @@ function renderLibrary() {
     '</div></div>';
   box.innerHTML = html;
 }
+function renderFixturesList() {
+  var box = el('fixturesList');
+  if (!box) return;
+  var lab = currentLab();
+  var list = (lab && lab.fixtures) || [];
+  if (!list.length) {
+    box.innerHTML = '<p class="hint">还没有门窗 / 隔板 / 排风管。用画布工具栏对应按钮拖画即可。</p>';
+    return;
+  }
+  box.innerHTML = list.map(function (f) {
+    var meta = FIX_META[f.kind] || FIX_META.door;
+    var nm = f.name || meta.name;
+    return '<div class="fix-row' + (selFixture(f.id) ? ' active' : '') + '" data-fsel="' + f.id + '">' +
+      '<div class="fix-row-main"><b>' + escapeHtml(meta.label) + ' · ' + escapeHtml(nm) + '</b>' +
+      '<span>' + fmt(f.w) + '×' + fmt(f.d) + ' m · ' + Math.round(angleShow(f.rot)) + '°</span></div>' +
+      '<button class="mini-del" data-fdel="' + f.id + '" title="删除">×</button></div>';
+  }).join('');
+}
 function renderZonesList() {
   var lab = currentLab(), box = el('zonesList');
   if (!lab || !lab.zones.length) { box.innerHTML = '<p class="hint">暂无禁止摆放区。</p>'; return; }
@@ -1833,6 +1948,12 @@ function renderCanvas() {
       ' style="left:' + fmt(b.x * s) + 'px;top:' + fmt(b.y * s) + 'px;width:' + fmt(b.w * s) + 'px;height:' + fmt(b.d * s) + 'px;">' +
       '<span class="block-tag">' + (b.kind === 'add' ? '补块' : '挖块') + '</span></div>';
   });
+  (lab.fixtures || []).forEach(function (fx) {
+    var fmeta = FIX_META[fx.kind] || FIX_META.door;
+    html += '<div class="fixture ' + fx.kind + (selFixture(fx.id) ? ' sel' : '') + '" data-kind="fixture" data-id="' + fx.id + '" title="' + escapeHtml(fx.name || fmeta.name) + '（可拖动/改尺寸）"' +
+      ' style="left:' + fmt(fx.x * s) + 'px;top:' + fmt(fx.y * s) + 'px;width:' + fmt(fx.w * s) + 'px;height:' + fmt(fx.d * s) + 'px;transform:translate(-50%,-50%) rotate(' + fx.rot + 'deg)">' +
+      '<div class="fixture-inner" style="transform:rotate(' + (-fx.rot) + 'deg)"><span class="fixture-tag">' + escapeHtml(fmeta.label) + '</span></div></div>';
+  });
   lab.zones.forEach(function (z) {
     html += '<div class="zone' + (selZone(z.id) ? ' sel' : '') + '" data-kind="zone" data-id="' + z.id + '"' +
       ' style="left:' + fmt(z.x * s) + 'px;top:' + fmt(z.y * s) + 'px;width:' + fmt(z.w * s) + 'px;height:' + fmt(z.d * s) + 'px;">' +
@@ -1864,6 +1985,13 @@ function renderCanvas() {
   } else if (selectedColumn()) {
     var sc = selectedColumn();
     html += cornerHandleHtml((sc.x + sc.w / 2) * s, (sc.y + sc.d / 2) * s, 'column-scale', '拖拽调整结构柱尺寸（中心对称）');
+  } else if (selectedFixture()) {
+    var sfx = selectedFixture();
+    var fr2 = sfx.rot * Math.PI / 180;
+    var fhx = sfx.w / 2, fhy = sfx.d / 2;
+    var hpx = (sfx.x + fhx * Math.cos(fr2) - fhy * Math.sin(fr2)) * s;
+    var hpy = (sfx.y + fhx * Math.sin(fr2) + fhy * Math.cos(fr2)) * s;
+    html += cornerHandleHtml(hpx, hpy, 'fixture-scale', '拖拽调整设施尺寸');
   }
   var sectorArea = shaped ? 0.5 * (lab.shape.deg * Math.PI / 180) * (lab.shape.rOut * lab.shape.rOut - lab.shape.rIn * lab.shape.rIn) : 0;
   var areaBase = shaped ? sectorArea : lab.width * lab.depth;
@@ -1920,12 +2048,13 @@ function renderRulers() {
   v.innerHTML = html2;
 }
 function renderProps() {
-  var d = selectedDevice(), z = selectedZone(), bk = selectedBlock(), cl = selectedColumn();
-  el('propsNone').hidden = !!(d || z || bk || cl);
+  var d = selectedDevice(), z = selectedZone(), bk = selectedBlock(), cl = selectedColumn(), fx = selectedFixture();
+  el('propsNone').hidden = !!(d || z || bk || cl || fx);
   el('propsDevice').hidden = !d;
   el('propsZone').hidden = !z;
   if (el('propsBlock')) el('propsBlock').hidden = !bk;
   if (el('propsColumn')) el('propsColumn').hidden = !cl;
+  if (el('propsFixture')) el('propsFixture').hidden = !fx;
   var i, wHtml = '';
   if (d) {
     el('pdName').value = d.name;
@@ -1981,6 +2110,18 @@ function renderProps() {
     el('pcW').value = fmt(cl.w);
     el('pcD').value = fmt(cl.d);
   }
+  if (fx) {
+    var fmeta2 = FIX_META[fx.kind] || FIX_META.door;
+    el('pfTitle').textContent = '🚪 选中' + fmeta2.label;
+    el('pfName').value = fx.name || '';
+    el('pfKind').value = fx.kind;
+    el('pfX').value = fmt(fx.x);
+    el('pfY').value = fmt(fx.y);
+    el('pfW').value = fmt(fx.w);
+    el('pfD').value = fmt(fx.d);
+    el('pfRot').value = fmt(angleShow(fx.rot));
+    el('pfWarnings').innerHTML = '<div class="ok">✓ 尺寸 ' + fmt(fx.w) + '×' + fmt(fx.d) + ' m</div>';
+  }
 }
 function syncPropsValues() {
   var d = selectedDevice();
@@ -2014,6 +2155,14 @@ function syncPropsValues() {
     el('pcW').value = fmt(cl.w);
     el('pcD').value = fmt(cl.d);
   }
+  var fx = selectedFixture();
+  if (fx && el('propsFixture') && !el('propsFixture').hidden) {
+    el('pfX').value = fmt(fx.x);
+    el('pfY').value = fmt(fx.y);
+    el('pfW').value = fmt(fx.w);
+    el('pfD').value = fmt(fx.d);
+    el('pfRot').value = fmt(angleShow(fx.rot));
+  }
 }
 function renderStatus() {
   var parts = [];
@@ -2041,7 +2190,7 @@ function renderStatus() {
   el('statusSave').textContent = (saveState || '') + ' · 实验室版本 v' + (lab ? lab.version : 0);
 }
 function renderAll() {
-  renderToolbar(); renderBadges(); renderLabsList(); renderZonesList(); renderTemplateList();
+  renderToolbar(); renderBadges(); renderLabsList(); renderZonesList(); renderFixturesList(); renderTemplateList();
   renderCanvas(); renderProps(); renderStatus();
 }
 
@@ -2056,7 +2205,7 @@ function toMeters(e) {
 }
 /* 绘制手势（禁止区/补块/挖块）：在画布视口捕获阶段处理，允许画到房间外（补块外扩） */
 function onAreaDownCapture(e) {
-  if (ui.mode !== 'draw' && ui.mode !== 'add-block' && ui.mode !== 'cut-block') return;
+  if (!isDrawMode(ui.mode)) return;
   if (e.pointerType === 'mouse' && e.button !== 0) return;
   if (e.target && e.target.closest && (e.target.closest('[data-kind]') || e.target.closest('[data-handle]'))) return;
   e.preventDefault(); e.stopPropagation();
@@ -2073,11 +2222,12 @@ function onFloorDown(e) {
   var zoneEl = e.target.closest('[data-kind="zone"]');
   var blockEl = e.target.closest('[data-kind="block"]');
   var colEl = e.target.closest('[data-kind="column"]');
+  var fixEl = e.target.closest('[data-kind="fixture"]');
   var s = BASE_SCALE * ui.zoom;
   if (handle) {
     var hkind = handle.dataset.handle;
-    if (hkind === 'zone-scale' || hkind === 'block-scale' || hkind === 'column-scale') {
-      var selObj = hkind === 'zone-scale' ? selectedZone() : (hkind === 'block-scale' ? selectedBlock() : selectedColumn());
+    if (hkind === 'zone-scale' || hkind === 'block-scale' || hkind === 'column-scale' || hkind === 'fixture-scale') {
+      var selObj = hkind === 'zone-scale' ? selectedZone() : (hkind === 'block-scale' ? selectedBlock() : (hkind === 'fixture-scale' ? selectedFixture() : selectedColumn()));
       if (!selObj) return;
       e.preventDefault(); e.stopPropagation();
       drag = { mode: hkind, undoTag: 'resize-' + hkind, id: selObj.id };
@@ -2127,7 +2277,15 @@ function onFloorDown(e) {
     var rc = floorContentRect();
     drag = { mode: 'column-move', undoTag: 'column-move', id: col.id, ox: col.x * s - (e.clientX - rc.left), oy: col.y * s - (e.clientY - rc.top) };
     renderAll();
-  } else if (ui.mode === 'draw' || ui.mode === 'add-block' || ui.mode === 'cut-block') {
+  } else if (fixEl) {
+    e.preventDefault();
+    var fx0 = fixtureById(fixEl.dataset.id);
+    if (!fx0) return;
+    select({ kind: 'fixture', id: fx0.id });
+    var rfx = floorContentRect();
+    drag = { mode: 'fixture-move', undoTag: 'fixture-move', id: fx0.id, ox: fx0.x * s - (e.clientX - rfx.left), oy: fx0.y * s - (e.clientY - rfx.top) };
+    renderAll();
+  } else if (isDrawMode(ui.mode)) {
     e.preventDefault();
     var m = snapPt(toMeters(e));
     drag = { mode: 'draw', drawKind: ui.mode, x0: m.x, y0: m.y, x1: m.x, y1: m.y, sx0: e.clientX, sy0: e.clientY };
@@ -2168,6 +2326,24 @@ function onFloorMove(e) {
       if (!drag.pushed) { pushUndo(drag.undoTag); drag.pushed = true; }
       blk2.x = snapVal((px + drag.ox) / s); blk2.y = snapVal((py + drag.oy) / s);
       clampBlock(blk2, lab);
+      renderCanvas(); syncPropsValues(); renderStatus();
+    }
+  } else if (drag.mode === 'fixture-move') {
+    var fx1 = fixtureById(drag.id);
+    if (fx1) {
+      if (!drag.pushed) { pushUndo(drag.undoTag); drag.pushed = true; }
+      fx1.x = snapVal((px + drag.ox) / s); fx1.y = snapVal((py + drag.oy) / s);
+      clampFixture(fx1, lab);
+      renderCanvas(); syncPropsValues(); renderStatus();
+    }
+  } else if (drag.mode === 'fixture-scale') {
+    var fx2 = fixtureById(drag.id);
+    if (fx2) {
+      if (!drag.pushed) { pushUndo(drag.undoTag); drag.pushed = true; }
+      var fdx = Math.abs((px - fx2.x * s) / s), fdy = Math.abs((py - fx2.y * s) / s);
+      if (fx2.rot === 90 || fx2.rot === -90) { fx2.w = snapDim(Math.max(0.3, 2 * fdy)); fx2.d = snapDim(Math.max(0.05, 2 * fdx)); }
+      else { fx2.w = snapDim(Math.max(0.3, 2 * fdx)); fx2.d = snapDim(Math.max(0.05, 2 * fdy)); }
+      clampFixture(fx2, lab);
       renderCanvas(); syncPropsValues(); renderStatus();
     }
   } else if (drag.mode === 'column-move') {
@@ -2231,7 +2407,9 @@ function onFloorUp(e) {
     var x = Math.min(drag.x0, drag.x1), y = Math.min(drag.y0, drag.y1);
     var w = Math.abs(drag.x1 - drag.x0), d = Math.abs(drag.y1 - drag.y0);
     var lab = currentLab();
-    if (w >= 0.1 && d >= 0.1) {
+    var isFixKind = !!FIX_META[drag.drawKind];
+    var okSize = isFixKind ? Math.max(w, d) >= 0.2 : (w >= 0.1 && d >= 0.1);
+    if (okSize) {
       if (drag.drawKind === 'draw') {
         pushUndo('zone-add');
         var z = { id: uid(), name: nextZoneName(), x: x, y: y, w: w, d: d };
@@ -2239,6 +2417,22 @@ function onFloorUp(e) {
         select({ kind: 'zone', id: z.id });
         recalc(); renderAll(); markDirty();
         toast('已添加禁止摆放区「' + z.name + '」');
+      } else if (FIX_META[drag.drawKind]) {
+        var meta = FIX_META[drag.drawKind];
+        var dxf = Math.abs(drag.x1 - drag.x0), dyf = Math.abs(drag.y1 - drag.y0);
+        var horizontal = dxf >= dyf;
+        var f = {
+          id: uid(), kind: drag.drawKind, name: meta.name,
+          x: (drag.x0 + drag.x1) / 2, y: (drag.y0 + drag.y1) / 2,
+          w: snapDim(Math.max(0.3, Math.max(dxf, dyf))), d: meta.th, rot: horizontal ? 0 : 90
+        };
+        pushUndo('fixture-add');
+        clampFixture(f, lab);
+        lab.fixtures = lab.fixtures || [];
+        lab.fixtures.push(f);
+        select({ kind: 'fixture', id: f.id });
+        recalc(); renderAll(); markDirty();
+        toast('已添加' + meta.label + '（长 ' + fmt(f.w) + 'm）');
       } else {
         var kind = drag.drawKind === 'add-block' ? 'add' : 'cut';
         pushUndo(kind === 'add' ? 'block-add' : 'block-cut');
@@ -2461,6 +2655,7 @@ function openHelpModal() {
     '<tr><td>快速旋转 90°</td><td>选中设备后按 <kbd>R</kbd>（顺时针 90°）/<kbd>Shift+R</kbd>（逆时针 90°）；或点右侧属性面板的「⟲ 90°」「⟳ 90°」按钮</td></tr>' +
     '<tr><td>改尺寸</td><td>设备/禁止区/补块/挖块/结构柱均可选中后拖右下角 <b>⤡</b> 手柄，或在右侧面板输入精确尺寸；矩形房间改宽×深，环扇房间改内/外半径与扇形角</td></tr>' +
     '<tr><td>补块 / 挖块</td><td>工具栏切换到「补块」或「挖块」，在画布拖画矩形：补块增加可用地面，挖块去除地面（设备会被推出）</td></tr>' +
+    '<tr><td>门 / 窗 / 隔板 / 排风管</td><td>工具栏对应按钮 → 在画布上拖画：沿墙拖画门/窗，房间内拖画隔板或排风管；选中后可改类型、长度、厚度、角度（R 键 90°），也可在左侧列表中点选/删除</td></tr>' +
     '<tr><td>等比缩放</td><td>拖拽选中设备右下角的方形手柄；或在右侧输入精确尺寸</td></tr>' +
     '<tr><td>精确参数</td><td>右侧属性面板输入 X / Y / 宽 / 深 / 角度 / 颜色</td></tr>' +
     '<tr><td>删除</td><td><kbd>Delete</kbd> / <kbd>Backspace</kbd></td></tr>' +
@@ -2475,6 +2670,7 @@ function openHelpModal() {
     '<li>「原始图纸」收录《集成电路学院公房面积地图》中的 ' + ROOM_PRESETS.length + ' 个房间（教研楼 / 图书馆楼 / 光电所楼），尺寸按图纸面积与比例推算；教研楼一层 104/105 为合并后的现行实验室。</li>' +
     '<li>「布局模板」按《105/104/107 房间布局图》生成：一键创建带设备位置与结构柱的实验室。布局有更新时：导出模板 JSON → 修改 → 导入，导入版保存在本机浏览器。</li>' +
     '<li>房间可「补块 / 挖块」：工具栏选择后拖画矩形即可扩展或挖除地面；设备会被自动约束在（基础房间 ∪ 补块）且避开挖块。</li>' +
+    '<li>门 / 窗 / 隔板 / 排风管：工具栏选择后在画布上拖画，沿墙拖画自动贴墙方向；选中后可改类型、长度、厚度、角度，或删除。</li>' +
     '<li>实验室列表支持分组：从原始图纸 / 布局模板创建的实验室会按「楼栋 + 楼层」自动归组；可在「当前实验室信息 → 分组」手动修改，点分组标题可折叠 / 展开。</li>' +
     '<li>自动保存每 0.5 秒落盘一次；「保存为新版本」创建不可变快照，每个实验室保留最近 ' + VERSION_LIMIT + ' 个。</li>' +
     '<li>碰撞检测使用旋转矩形 SAT 算法；禁止摆放区按设备中心点判定，均为软约束（警示但不阻止摆放）。</li></ul>';
@@ -2523,6 +2719,13 @@ function bindEvents() {
       toast('挖块模式：在画布上拖画「挖块」区域（去掉地面）');
     });
   }
+  [['btnModeDoor', 'door', '门'], ['btnModeWindow', 'window', '窗'], ['btnModePartition', 'partition', '隔板'], ['btnModeDuct', 'duct', '排风管']].forEach(function (item) {
+    if (!el(item[0])) return;
+    el(item[0]).addEventListener('click', function () {
+      ui.mode = item[1]; renderToolbar(); saveAll();
+      toast('「' + item[2] + '」模式：在画布上拖画（沿墙放置可贴墙）');
+    });
+  });
   el('btnZoomIn').addEventListener('click', function () {
     var vp = el('viewport'), r = vp.getBoundingClientRect();
     zoomAt(r.left + r.width / 2, r.top + r.height / 2, 1.25);
@@ -2576,6 +2779,24 @@ function bindEvents() {
     var row = e.target.closest('[data-lid]');
     if (row) switchLab(row.dataset.lid);
   });
+  if (el('fixturesList')) {
+    el('fixturesList').addEventListener('click', function (e) {
+      var del = e.target.closest('[data-fdel]');
+      if (del) {
+        var fx = fixtureById(del.dataset.fdel);
+        if (fx) {
+          pushUndo('delete-fixture');
+          currentLab().fixtures = (currentLab().fixtures || []).filter(function (x) { return x.id !== fx.id; });
+          if (selFixture(fx.id)) select(null);
+          recalc(); renderAll(); markDirty();
+          toast('已删除' + ((FIX_META[fx.kind] || FIX_META.door).label));
+        }
+        return;
+      }
+      var row = e.target.closest('[data-fsel]');
+      if (row) { select({ kind: 'fixture', id: row.dataset.fsel }); renderAll(); }
+    });
+  }
   el('zonesList').addEventListener('click', function (e) {
     var del = e.target.closest('[data-zdel]');
     if (del) {
@@ -2613,6 +2834,7 @@ function bindEvents() {
   el('pzDelete').addEventListener('click', deleteSelection);
   if (el('pbDelete')) el('pbDelete').addEventListener('click', deleteSelection);
   if (el('pcDelete')) el('pcDelete').addEventListener('click', deleteSelection);
+  if (el('pfDelete')) el('pfDelete').addEventListener('click', deleteSelection);
   el('pdName').addEventListener('input', function () {
     var d = selectedDevice(); if (!d) return;
     pushUndo('prop-name');
@@ -2663,6 +2885,31 @@ function bindEvents() {
   bindNumInput('pcY', function (c, v) { c.y = v; clampColumn(c, currentLab()); }, 'prop-cy');
   bindNumInput('pcW', function (c, v) { c.w = clamp(v, 0.1, 5); clampColumn(c, currentLab()); }, 'prop-cw');
   bindNumInput('pcD', function (c, v) { c.d = clamp(v, 0.1, 5); clampColumn(c, currentLab()); }, 'prop-cd');
+  /* 门 / 窗 / 隔板 / 排风管 属性 */
+  bindNumInput('pfX', function (f, v) { f.x = v; clampFixture(f, currentLab()); }, 'prop-fx');
+  bindNumInput('pfY', function (f, v) { f.y = v; clampFixture(f, currentLab()); }, 'prop-fy');
+  bindNumInput('pfW', function (f, v) { f.w = clamp(v, 0.2, 60); clampFixture(f, currentLab()); }, 'prop-fw');
+  bindNumInput('pfD', function (f, v) { f.d = clamp(v, 0.05, 5); clampFixture(f, currentLab()); }, 'prop-fd');
+  bindNumInput('pfRot', function (f, v) { f.rot = v; }, 'prop-frot');
+  if (el('pfName')) {
+    el('pfName').addEventListener('input', function () {
+      var f = selectedFixture(); if (!f) return;
+      pushUndo('fixture-name');
+      f.name = el('pfName').value;
+      renderFixturesList(); renderCanvas(); markDirty();
+    });
+  }
+  if (el('pfKind')) {
+    el('pfKind').addEventListener('change', function () {
+      var f = selectedFixture(); if (!f) return;
+      pushUndo('fixture-kind');
+      f.kind = el('pfKind').value;
+      var meta = FIX_META[f.kind] || FIX_META.door;
+      if (!f.name || f.name === '门' || f.name === '窗' || f.name === '隔板' || f.name === '排风管') f.name = meta.name;
+      f.d = meta.th;
+      renderProps(); renderFixturesList(); renderCanvas(); markDirty();
+    });
+  }
 
   /* 触控 D-pad + 旋转按钮（绑定到整个设备属性卡，覆盖 15°/90° 按钮） */
   el('propsDevice').addEventListener('click', function (e) {
@@ -2723,10 +2970,21 @@ function bindEvents() {
       var small = parseFloat(ui.snap) || 0.1;
       var step = e.shiftKey ? Math.max(small * 5, 0.5) : small;
       nudge(map[e.key][0] * step, map[e.key][1] * step);
-    } else if ((e.key === 'r' || e.key === 'R') && selection && selection.kind === 'device') {
+    } else if ((e.key === 'r' || e.key === 'R') && selection) {
       e.preventDefault();
-      rotNudge(e.shiftKey ? -90 : 90);
-      toast('已旋转 ' + (e.shiftKey ? '−90°' : '90°'));
+      var selDev = selectedDevice();
+      if (selDev) {
+        rotNudge(e.shiftKey ? -90 : 90);
+        toast('已旋转 ' + (e.shiftKey ? '−90°' : '90°'));
+      } else {
+        var selfx = selectedFixture();
+        if (selfx) {
+          pushUndo('fixture-rotate');
+          selfx.rot = normDeg(selfx.rot + (e.shiftKey ? -90 : 90));
+          recalc(); renderAll(); markDirty();
+          toast('已旋转 ' + (e.shiftKey ? '−90°' : '90°'));
+        }
+      }
     } else if (e.key === 'Escape') {
       select(null); if (ui.mode !== 'select') { ui.mode = 'select'; renderToolbar(); }
       renderAll();
@@ -2742,6 +3000,7 @@ function bindNumInput(id, apply, tag) {
     if (id.indexOf('pz') === 0) target = selectedZone();
     else if (id.indexOf('pb') === 0) target = selectedBlock();
     else if (id.indexOf('pc') === 0) target = selectedColumn();
+    else if (id.indexOf('pf') === 0) target = selectedFixture();
     else target = selectedDevice();
     if (!target) return;
     var v = parseFloat(el(id).value);
@@ -2778,6 +3037,15 @@ init();
 </script>
 </body>
 </html>
+
+
+
+
+
+
+
+
+
 
 
 
