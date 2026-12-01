@@ -196,10 +196,13 @@ h3{font-size:12px;margin:10px 0 6px;color:#45525f}
 .column.sel{outline:2px solid var(--accent);outline-offset:2px;border-color:var(--accent)}
 /* 实验室补块 / 挖块 */
 .block{position:absolute;z-index:2;touch-action:none;cursor:move}
-.block.add{background:rgba(255,255,255,.92);border:2px dashed #2f9e63;box-shadow:inset 0 0 0 1px rgba(255,255,255,.6)}
-.block.cut{background:repeating-linear-gradient(45deg,rgba(120,130,145,.45) 0 6px,rgba(120,130,145,.18) 6px 12px);border:2px dashed #d9534f}
+.block.add{background-color:#fbfcfe}
+.block.add:hover{outline:1px dashed rgba(47,158,99,.75);outline-offset:1px}
+.block.cut{background:repeating-linear-gradient(45deg,rgba(120,130,145,.35) 0 6px,rgba(120,130,145,.14) 6px 12px);border:1px dashed rgba(217,83,79,.30)}
+.block.cut:hover,.block.cut.sel{border-color:rgba(217,83,79,.85)}
 .block.sel{outline:2px solid var(--accent);outline-offset:2px}
-.block .block-tag{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:10px;font-weight:600;color:#3d4a5a;background:rgba(255,255,255,.85);padding:1px 6px;border-radius:4px;pointer-events:none;white-space:nowrap}
+.block .block-tag{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:10px;font-weight:600;color:#3d4a5a;background:rgba(255,255,255,.85);padding:1px 6px;border-radius:4px;pointer-events:none;white-space:nowrap;opacity:0;transition:opacity .12s}
+.block:hover .block-tag,.block.sel .block-tag{opacity:1}
 .block.ghost{opacity:.55;pointer-events:none}
 .block.cut .block-tag{color:#a63b3b}
 /* 选中非设备元素的角部缩放手柄 */
@@ -585,7 +588,7 @@ body.right-hidden #right{display:none}
  * ===================================================================== */
 
 /* ================= 常量 ================= */
-var APP_VERSION = '1.9.1';                 // 发版时请修改，并与钉钉群链接 ?v= 参数保持一致
+var APP_VERSION = '1.9.2';                 // 发版时请修改，并与钉钉群链接 ?v= 参数保持一致
 var BASE_SCALE = 60;                        // 100% 缩放时每米对应的像素
 var FLOOR_MARGIN = 32;                      // 画布内留白
 var FLOOR_BORDER = 3;                       // 地面边界墙线宽
@@ -2058,6 +2061,46 @@ function handlePositions(d, s) {
     sy: cy + (lx * sin + ldy * cos)
   };
 }
+/* 面积补块：与房间网格对齐、边界与房间融合（选中/悬停才显示虚线提示） */
+function blockIsInternalSide(lab, b, side) {
+  var eps = 0.12;
+  var mx = b.x + b.w / 2, my = b.y + b.d / 2, pt;
+  if (side === 'left') pt = { x: b.x - eps, y: my };
+  else if (side === 'right') pt = { x: b.x + b.w + eps, y: my };
+  else if (side === 'top') pt = { x: mx, y: b.y - eps };
+  else pt = { x: mx, y: b.y + b.d + eps };
+  return inBasePt(lab, pt.x, pt.y);
+}
+function blockRenderHtml(lab, b, s) {
+  var isAdd = b.kind === 'add';
+  var left = b.x * s, top = b.y * s, w = b.w * s, h = b.d * s;
+  var style;
+  if (isAdd) {
+    var eL = blockIsInternalSide(lab, b, 'left') ? FLOOR_BORDER : 0;
+    var eR = blockIsInternalSide(lab, b, 'right') ? FLOOR_BORDER : 0;
+    var eT = blockIsInternalSide(lab, b, 'top') ? FLOOR_BORDER : 0;
+    var eB = blockIsInternalSide(lab, b, 'bottom') ? FLOOR_BORDER : 0;
+    style = 'left:' + fmt(left - eL) + 'px;top:' + fmt(top - eT) + 'px;width:' + fmt(w + eL + eR) + 'px;height:' + fmt(h + eT + eB) + 'px;' +
+      'border-style:solid;border-color:#7c8a9c;border-width:' + (eT ? 0 : 2) + 'px ' + (eR ? 0 : 2) + 'px ' + (eB ? 0 : 2) + 'px ' + (eL ? 0 : 2) + 'px;' +
+      'background-color:#fbfcfe;';
+    if (ui.grid) {
+      var minorPx = 0.1 * s, majorPx = 0.5 * s;
+      var gx = fmt(eL - b.x * s) + 'px', gy = fmt(eT - b.y * s) + 'px';
+      style += 'background-image:' +
+        'linear-gradient(to right,rgba(0,0,0,.05) 1px,transparent 1px),' +
+        'linear-gradient(to bottom,rgba(0,0,0,.05) 1px,transparent 1px),' +
+        'linear-gradient(to right,rgba(0,0,0,.13) 1px,transparent 1px),' +
+        'linear-gradient(to bottom,rgba(0,0,0,.13) 1px,transparent 1px);' +
+        'background-size:' + fmt(minorPx) + 'px ' + fmt(minorPx) + 'px,' + fmt(minorPx) + 'px ' + fmt(minorPx) + 'px,' + fmt(majorPx) + 'px ' + fmt(majorPx) + 'px,' + fmt(majorPx) + 'px ' + fmt(majorPx) + 'px;' +
+        'background-position:' + gx + ' ' + gy + ',' + gx + ' ' + gy + ',' + gx + ' ' + gy + ',' + gx + ' ' + gy + ';';
+    }
+  } else {
+    style = 'left:' + fmt(left) + 'px;top:' + fmt(top) + 'px;width:' + fmt(w) + 'px;height:' + fmt(h) + 'px;';
+  }
+  var cls = 'block ' + (isAdd ? 'add' : 'cut') + (selBlock(b.id) ? ' sel' : '');
+  return '<div class="' + cls + '" data-kind="block" data-id="' + b.id + '" title="' + (isAdd ? '面积补块' : '面积挖块') + '（可拖动/改尺寸）" style="' + style + '">' +
+    '<span class="block-tag">' + (isAdd ? '补块' : '挖块') + '</span></div>';
+}
 function renderCanvas() {
   recalc();
   var lab = currentLab(), floor = el('floor');
@@ -2089,11 +2132,7 @@ function renderCanvas() {
   (lab.columns || []).forEach(function (c) {
     html += '<div class="column' + (selColumn(c.id) ? ' sel' : '') + '" data-kind="column" data-id="' + c.id + '" title="结构柱（可拖动/改尺寸）" style="left:' + fmt((c.x - c.w / 2) * s) + 'px;top:' + fmt((c.y - c.d / 2) * s) + 'px;width:' + fmt(c.w * s) + 'px;height:' + fmt(c.d * s) + 'px;"></div>';
   });
-  (lab.extras || []).forEach(function (b) {
-    html += '<div class="block ' + (b.kind === 'add' ? 'add' : 'cut') + (selBlock(b.id) ? ' sel' : '') + '" data-kind="block" data-id="' + b.id + '" title="' + (b.kind === 'add' ? '补块' : '挖块') + '（可拖动/改尺寸）"' +
-      ' style="left:' + fmt(b.x * s) + 'px;top:' + fmt(b.y * s) + 'px;width:' + fmt(b.w * s) + 'px;height:' + fmt(b.d * s) + 'px;">' +
-      '<span class="block-tag">' + (b.kind === 'add' ? '补块' : '挖块') + '</span></div>';
-  });
+  (lab.extras || []).forEach(function (b) { html += blockRenderHtml(lab, b, s); });
   (lab.fixtures || []).forEach(function (fx) {
     var fmeta = FIX_META[fx.kind] || FIX_META.door;
     html += '<div class="fixture ' + fx.kind + (selFixture(fx.id) ? ' sel' : '') + '" data-kind="fixture" data-id="' + fx.id + '" title="' + escapeHtml(fx.name || fmeta.name) + '（可拖动/改尺寸）"' +
@@ -3209,6 +3248,9 @@ init();
 </script>
 </body>
 </html>
+
+
+
 
 
 
