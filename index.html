@@ -248,6 +248,11 @@ h3{font-size:12px;margin:10px 0 6px;color:#45525f}
 .rot-row.rot90 button{font-weight:600;color:#1e4a9e;border-color:#c3d6f5;background:#f2f7ff}
 
 /* ================= 状态栏 / 提示 / 弹窗 ================= */
+/* 多人/多标签冲突提示条 */
+#conflictBar{position:fixed;left:50%;top:46px;transform:translateX(-50%);z-index:1400;display:flex;align-items:center;gap:10px;flex-wrap:wrap;max-width:min(860px,94vw);background:#fff8e6;border:1px solid #f0c36d;color:#7a5410;border-radius:9px;padding:8px 12px;font-size:12px;box-shadow:0 6px 22px rgba(15,23,42,.18)}
+#conflictBar[hidden]{display:none}
+#conflictBar button{font-size:12px;padding:4px 10px}
+#conflictBar .primary{background:#d98a12;border-color:#d98a12}
 #statusbar{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:6px 14px;background:var(--panel);border-top:1px solid var(--border);font-size:12px;flex:none}
 #statusMsg{color:#45525f}
 #statusMsg .err{color:var(--danger);font-weight:600}
@@ -317,6 +322,12 @@ body.right-hidden #right{display:none}
     <button id="btnHelp">帮助</button>
   </div>
 </header>
+
+<div id="conflictBar" hidden>
+  <span id="conflictText"></span>
+  <button id="btnConflictReload" class="primary">刷新同步</button>
+  <button id="btnConflictIgnore">忽略并继续编辑</button>
+</div>
 
 <div id="main">
   <!-- ============ 左侧：实验室 + 设备库 + 禁止区 ============ -->
@@ -555,7 +566,7 @@ body.right-hidden #right{display:none}
  * ===================================================================== */
 
 /* ================= 常量 ================= */
-var APP_VERSION = '1.8.0';                 // 发版时请修改，并与钉钉群链接 ?v= 参数保持一致
+var APP_VERSION = '1.9.0';                 // 发版时请修改，并与钉钉群链接 ?v= 参数保持一致
 var BASE_SCALE = 60;                        // 100% 缩放时每米对应的像素
 var FLOOR_MARGIN = 32;                      // 画布内留白
 var FLOOR_BORDER = 3;                       // 地面边界墙线宽
@@ -793,6 +804,9 @@ var overlapPairs = [], zoneWarnings = [], cutWarnings = [], overlapIds = {}, zon
 var saveState = '', saveTimer = null, storageOk = true;
 var drag = null, libDrag = null;
 var lastUndoTag = null, lastUndoTime = 0;
+/* 多标签 / 多人覆盖保护 */
+var TAB_ID = 'tab' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+var conflictStale = false, conflictBC = null, conflictAt = 0;
 
 function currentLab() { return labs.filter(function (l) { return l.id === currentLabId; })[0] || labs[0]; }
 /* 由实验室名称推断分组：如「教研楼 1 层 105」→「教研楼 1 层」，无法识别则归入「我的实验室」 */
@@ -1129,6 +1143,11 @@ function loadAll() {
   return firstRun;
 }
 function saveAll() {
+  if (conflictStale) {
+    saveState = '⚠ 其他窗口已修改，本页已暂停保存';
+    renderBadges(); renderStatus();
+    return;
+  }
   var l = currentLab();
   if (l) l.updatedAt = nowISO();
   try {
@@ -1137,8 +1156,60 @@ function saveAll() {
     ui.currentLabId = currentLabId;
     localStorage.setItem(LS_UI, JSON.stringify(ui));
     saveState = '已保存 ' + new Date().toLocaleTimeString('zh-CN', { hour12: false });
+    broadcastSave();
   } catch (e) { saveState = '⚠ 本地存储不可用'; storageOk = false; }
   renderBadges(); renderStatus();
+}
+/* ===== 多标签 / 多人覆盖保护 ===== */
+function timeStr(t) {
+  try { return new Date(t || Date.now()).toLocaleTimeString('zh-CN', { hour12: false }); } catch (e) { return ''; }
+}
+function broadcastSave() {
+  if (!conflictBC) return;
+  try { conflictBC.postMessage({ type: 'save', tabId: TAB_ID, at: Date.now() }); } catch (e) {}
+}
+function showConflictBar(at) {
+  conflictAt = at || Date.now();
+  var bar = el('conflictBar'), txt = el('conflictText');
+  if (!bar || !txt) return;
+  txt.innerHTML = '⚠ 另一个窗口/标签页在 <b>' + timeStr(conflictAt) + '</b> 修改并保存了数据。为避免相互覆盖，本页已<strong>暂停自动保存</b>（您的修改还在屏幕上，但尚未写入本地存储）。';
+  bar.hidden = false;
+}
+function hideConflictBar() {
+  var bar = el('conflictBar');
+  if (bar) bar.hidden = true;
+}
+function onRemoteWrite(msg) {
+  if (!msg || msg.tabId === TAB_ID) return;
+  if (msg.type !== 'save') return;
+  if (conflictStale) { conflictAt = msg.at || conflictAt; showConflictBar(conflictAt); return; }
+  conflictStale = true;
+  conflictAt = msg.at || Date.now();
+  showConflictBar(conflictAt);
+  saveState = '⚠ 其他窗口已修改（' + timeStr(conflictAt) + '），已暂停保存';
+  renderBadges(); renderStatus();
+}
+function initConflictWatch() {
+  try {
+    if (typeof BroadcastChannel !== 'undefined') {
+      conflictBC = new BroadcastChannel('labSim-sync');
+      conflictBC.onmessage = function (ev) { onRemoteWrite(ev.data); };
+    }
+  } catch (e) { conflictBC = null; }
+  window.addEventListener('storage', function (e) {
+    if (e.key === LS_LABS && e.newValue) onRemoteWrite({ type: 'save', tabId: 'other-window', at: Date.now() });
+  });
+  if (el('btnConflictReload')) el('btnConflictReload').addEventListener('click', function () {
+    saveState = '正在同步…'; renderBadges();
+    location.reload();
+  });
+  if (el('btnConflictIgnore')) el('btnConflictIgnore').addEventListener('click', function () {
+    conflictStale = false;
+    hideConflictBar();
+    toast('已恢复自动保存：本页的保存将覆盖其他窗口的修改');
+    saveState = '已恢复保存'; renderBadges();
+    saveAll();
+  });
 }
 function markDirty() {
   saveState = '未保存…';
@@ -1298,10 +1369,26 @@ function importAsNew(labData) {
 }
 function importOverwrite(labData) {
   var l = currentLab();
+  var curT = Date.parse(l.updatedAt || '') || 0;
+  var incT = Date.parse(labData.updatedAt || '') || 0;
+  if (incT && curT && incT + 1000 < curT) {
+    confirmDialog('导入的数据较旧',
+      '导入文件的更新时间（' + labData.updatedAt + '）早于当前实验室（' + l.updatedAt + '）。\n继续导入会用较旧的内容覆盖当前最新内容，确定继续吗？',
+      function () { doImportOverwrite(labData); });
+    return;
+  }
+  doImportOverwrite(labData);
+}
+function doImportOverwrite(labData) {
+  var l = currentLab();
   pushUndo('import');
   stashCurrentAsVersion();
   var nv = nextVersionNumber(l);
   l.name = labData.name; l.width = labData.width; l.depth = labData.depth;
+  l.shape = labData.shape ? deepClone(labData.shape) : null;
+  l.columns = deepClone(labData.columns || []);
+  l.extras = deepClone(labData.extras || []);
+  l.fixtures = deepClone(labData.fixtures || []);
   l.devices = labData.devices; l.zones = labData.zones;
   l.version = nv; l._maxVersion = nv; l.updatedAt = nowISO();
   l.devices.forEach(function (d) { clampDevice(d, l); });
@@ -2671,6 +2758,7 @@ function openHelpModal() {
     '<li>「布局模板」按《105/104/107 房间布局图》生成：一键创建带设备位置与结构柱的实验室。布局有更新时：导出模板 JSON → 修改 → 导入，导入版保存在本机浏览器。</li>' +
     '<li>房间可「补块 / 挖块」：工具栏选择后拖画矩形即可扩展或挖除地面；设备会被自动约束在（基础房间 ∪ 补块）且避开挖块。</li>' +
     '<li>门 / 窗 / 隔板 / 排风管：工具栏选择后在画布上拖画，沿墙拖画自动贴墙方向；选中后可改类型、长度、厚度、角度，或删除。</li>' +
+    '<li>数据保存在本机浏览器，不同设备之间不自动同步。同一浏览器打开多个标签页时，若有其他标签页保存，本页会弹出黄色提示条并暂停自动保存，避免互相覆盖：可点「刷新同步」加载最新数据，或「忽略并继续编辑」覆盖对方。</li>' +
     '<li>实验室列表支持分组：从原始图纸 / 布局模板创建的实验室会按「楼栋 + 楼层」自动归组；可在「当前实验室信息 → 分组」手动修改，点分组标题可折叠 / 展开。</li>' +
     '<li>自动保存每 0.5 秒落盘一次；「保存为新版本」创建不可变快照，每个实验室保留最近 ' + VERSION_LIMIT + ' 个。</li>' +
     '<li>碰撞检测使用旋转矩形 SAT 算法；禁止摆放区按设备中心点判定，均为软约束（警示但不阻止摆放）。</li></ul>';
@@ -3029,6 +3117,7 @@ function init() {
   renderLibrary();
   renderAll();
   bindEvents();
+  initConflictWatch();
   if (!storageOk) toast('⚠ 本地存储不可用：布局将无法保存，请检查浏览器隐私设置');
   else if (firstRun) toast('已创建默认实验室（8m × 6m），试试从左侧设备库添加设备');
   else toast('已从本地恢复上次布局');
@@ -3037,6 +3126,8 @@ init();
 </script>
 </body>
 </html>
+
+
 
 
 
