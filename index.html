@@ -172,6 +172,24 @@ h3{font-size:12px;margin:10px 0 6px;color:#45525f}
 .sector-svg{position:absolute;left:0;top:0;pointer-events:none}
 .sector-mask{fill:rgba(15,23,42,.16)}
 .sector-line{fill:rgba(255,255,255,.45);stroke:#2f6fed;stroke-width:2;stroke-dasharray:7 5}
+/* 实验室面积属性（补块 / 挖块） */
+.area-box{margin-top:10px;border-top:1px dashed var(--border);padding-top:8px}
+.area-title{font-size:11px;font-weight:600;color:#45525f;margin-bottom:5px;display:flex;align-items:center;justify-content:space-between}
+.area-title em{font-weight:400;color:var(--muted);font-style:normal}
+.area-row{display:flex;align-items:center;justify-content:space-between;font-size:11px;color:#5c6a7a;padding:2px 0}
+.area-row b{font-weight:600;color:#3d4a5a}
+.area-row.add b{color:#2f9e63}
+.area-row.cut b{color:#c04545}
+.area-row.total{margin-top:4px;padding-top:5px;border-top:1px solid var(--border);font-size:12px;color:#283747}
+.area-row.total b{font-size:13px;color:#1e4a9e}
+.area-list{margin-top:6px;display:flex;flex-direction:column;gap:4px}
+.area-item{display:flex;align-items:center;gap:6px;font-size:10px;color:#5c6a7a;border:1px solid var(--border);border-radius:6px;padding:3px 6px;background:#fff;cursor:pointer}
+.area-item:hover{border-color:var(--accent)}
+.area-item .tag{font-size:10px;font-weight:600;padding:1px 5px;border-radius:4px;color:#fff}
+.area-item .tag.add{background:#2f9e63}
+.area-item .tag.cut{background:#c04545}
+.area-item .sz{margin-left:auto;color:#7a8494}
+.area-item .mini-del{padding:0 3px}
 /* 结构柱（预设带入，可选中/拖动/改尺寸） */
 .column{position:absolute;background:#8d99a6;border:1px solid #57606c;cursor:move;z-index:1;box-shadow:inset 0 0 0 1px rgba(255,255,255,.25);touch-action:none}
 .column::after{content:'';position:absolute;inset:18%;border:1px dashed rgba(255,255,255,.55);pointer-events:none}
@@ -360,6 +378,7 @@ body.right-hidden #right{display:none}
         </div>
         <button id="btnLabApply" class="w100">应用修改</button>
         <p class="hint" id="labShapeHint"></p>
+        <div id="areaInfo" class="area-box"></div>
       </div>
     </section>
     <section class="card card-tpl">
@@ -404,8 +423,8 @@ body.right-hidden #right{display:none}
       <div class="seg">
         <button id="btnModeSelect">🖱 选择 / 移动</button>
         <button id="btnModeDraw">🚫 禁止区</button>
-        <button id="btnModeAdd">➕ 补块</button>
-        <button id="btnModeCut">➖ 挖块</button>
+        <button id="btnModeAdd" title="面积补块：给实验室增加一块面积">➕ 补块</button>
+        <button id="btnModeCut" title="面积挖块：从实验室扣除一块面积">➖ 挖块</button>
       </div>
       <span class="sep"></span>
       <div class="seg seg-fix">
@@ -566,7 +585,7 @@ body.right-hidden #right{display:none}
  * ===================================================================== */
 
 /* ================= 常量 ================= */
-var APP_VERSION = '1.9.0';                 // 发版时请修改，并与钉钉群链接 ?v= 参数保持一致
+var APP_VERSION = '1.9.1';                 // 发版时请修改，并与钉钉群链接 ?v= 参数保持一致
 var BASE_SCALE = 60;                        // 100% 缩放时每米对应的像素
 var FLOOR_MARGIN = 32;                      // 画布内留白
 var FLOOR_BORDER = 3;                       // 地面边界墙线宽
@@ -1873,6 +1892,45 @@ function renderToolbar() {
   el('btnUndo').disabled = !undoStack.length;
   el('btnRedo').disabled = !redoStack.length;
 }
+/* ===== 实验室面积属性：基础面积 + 补块 − 挖块 ===== */
+function labAreaInfo(lab) {
+  if (!lab) return { base: 0, addSum: 0, cutSum: 0, total: 0, addCount: 0, cutCount: 0, blocks: [] };
+  var base = (lab.shape && lab.shape.type === 'sector')
+    ? 0.5 * (lab.shape.deg * Math.PI / 180) * (lab.shape.rOut * lab.shape.rOut - lab.shape.rIn * lab.shape.rIn)
+    : lab.width * lab.depth;
+  var addSum = 0, cutSum = 0, addCount = 0, cutCount = 0, blocks = [];
+  (lab.extras || []).forEach(function (b) {
+    var a = Math.max(0, b.w * b.d);
+    if (b.kind === 'add') { addSum += a; addCount++; } else { cutSum += a; cutCount++; }
+    blocks.push({ b: b, area: a });
+  });
+  return { base: base, addSum: addSum, cutSum: cutSum, total: Math.max(0, base + addSum - cutSum), addCount: addCount, cutCount: cutCount, blocks: blocks };
+}
+function renderAreaInfo(lab) {
+  var box = el('areaInfo');
+  if (!box) return;
+  if (!lab) { box.innerHTML = ''; return; }
+  var info = labAreaInfo(lab);
+  var html = '<div class="area-title">📐 面积属性（补块 / 挖块）<em>' + (info.addCount + info.cutCount) + ' 处调整</em></div>';
+  html += '<div class="area-row"><span>基础面积</span><b>' + fmt(info.base) + ' ㎡</b></div>';
+  html += '<div class="area-row add"><span>补块（增加面积）<em> ' + info.addCount + ' 块</em></span><b>' + (info.addCount ? '+' : '') + fmt(info.addSum) + ' ㎡</b></div>';
+  html += '<div class="area-row cut"><span>挖块（扣除面积）<em> ' + info.cutCount + ' 块</em></span><b>' + (info.cutCount ? '−' : '') + fmt(info.cutSum) + ' ㎡</b></div>';
+  html += '<div class="area-row total"><span>合计面积</span><b>' + fmt(info.total) + ' ㎡</b></div>';
+  if (info.blocks.length) {
+    html += '<div class="area-list">';
+    info.blocks.forEach(function (it) {
+      var b = it.b;
+      html += '<div class="area-item" data-asel="' + b.id + '" title="点击选中该块，可在右侧修改尺寸">' +
+        '<span class="tag ' + (b.kind === 'add' ? 'add' : 'cut') + '">' + (b.kind === 'add' ? '补块' : '挖块') + '</span>' +
+        '<span class="sz">' + fmt(b.w) + '×' + fmt(b.d) + ' m · ' + fmt(it.area) + '㎡</span>' +
+        '<button class="mini-del" data-adel="' + b.id + '" title="删除该块">×</button></div>';
+    });
+    html += '</div>';
+  } else {
+    html += '<p class="hint" style="margin-top:4px">暂无补块/挖块：在画布工具栏切换「补块 / 挖块」模式后拖画矩形。</p>';
+  }
+  box.innerHTML = html;
+}
 function renderLabsList() {
   var box = el('labsList');
   if (!labs.length) { box.innerHTML = ''; return; }
@@ -1891,7 +1949,7 @@ function renderLabsList() {
       var cls = 'lab-row' + (l.id === currentLabId ? ' active' : '');
       html += '<div class="' + cls + '" data-lid="' + l.id + '">' +
         '<div class="lab-row-main"><b>' + escapeHtml(l.name) + '</b>' +
-        '<span>' + fmt(l.width) + 'm × ' + fmt(l.depth) + 'm · v' + l.version + ' · ' + l.devices.length + ' 设备</span></div>' +
+        '<span>' + fmt(l.width) + 'm × ' + fmt(l.depth) + 'm · ' + fmt(labAreaInfo(l).total) + '㎡ · v' + l.version + ' · ' + l.devices.length + ' 设备</span></div>' +
         '<button class="lab-more" data-lmenu="' + l.id + '" title="更多操作">⋯</button></div>';
     });
     html += '</div>';
@@ -1933,6 +1991,7 @@ function renderLabsList() {
       el('labDeg').value = fmt(l.shape.deg);
     }
   }
+  renderAreaInfo(l);
 }
 function renderLibrary() {
   var box = el('libList'), html = '';
@@ -2184,8 +2243,8 @@ function renderProps() {
     el('pzWarnings').innerHTML = zw || '<div class="ok">✓ 无设备中心进入</div>';
   }
   if (bk) {
-    el('pbTitle').textContent = bk.kind === 'add' ? '➕ 选中补块' : '➖ 选中挖块';
-    el('pbHint').textContent = bk.kind === 'add' ? '补块用于把实验室向外扩出一块可用地面，设备可放入该区域。' : '挖块表示该区域没有地面（例如柱子/设备间/室外），设备会被推出该区域。';
+    el('pbTitle').textContent = bk.kind === 'add' ? '➕ 面积补块（增加面积）' : '➖ 面积挖块（扣除面积）';
+    el('pbHint').textContent = bk.kind === 'add' ? '面积补块：把实验室面积向外扩展一块，设备可放入该区域。' : '面积挖块：从实验室扣除一块面积（如设备间/室外），设备会被推出该区域。';
     el('pbX').value = fmt(bk.x);
     el('pbY').value = fmt(bk.y);
     el('pbW').value = fmt(bk.w);
@@ -2252,6 +2311,7 @@ function syncPropsValues() {
   }
 }
 function renderStatus() {
+  if (el('areaInfo')) renderAreaInfo(currentLab());
   var parts = [];
   if (overlapPairs.length) {
     parts.push('<span class="err">⚠ 设备重叠：' + overlapPairs.map(function (p) {
@@ -2867,6 +2927,29 @@ function bindEvents() {
     var row = e.target.closest('[data-lid]');
     if (row) switchLab(row.dataset.lid);
   });
+  if (el('areaInfo')) {
+    el('areaInfo').addEventListener('click', function (e) {
+      var del = e.target.closest('[data-adel]');
+      if (del) {
+        var labA = currentLab();
+        var blk = blockById(del.dataset.adel);
+        if (blk) {
+          pushUndo('delete-block');
+          labA.extras = (labA.extras || []).filter(function (x) { return x.id !== blk.id; });
+          if (selBlock(blk.id)) select(null);
+          labA.devices.forEach(function (dd) { clampDevice(dd, labA); });
+          recalc(); renderAll(); markDirty();
+          toast('已删除' + (blk.kind === 'add' ? '补块' : '挖块') + '（面积属性已更新）');
+        }
+        return;
+      }
+      var row = e.target.closest('[data-asel]');
+      if (row) {
+        select({ kind: 'block', id: row.dataset.asel });
+        renderAll();
+      }
+    });
+  }
   if (el('fixturesList')) {
     el('fixturesList').addEventListener('click', function (e) {
       var del = e.target.closest('[data-fdel]');
@@ -3126,6 +3209,9 @@ init();
 </script>
 </body>
 </html>
+
+
+
 
 
 
