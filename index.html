@@ -625,7 +625,7 @@ body.right-hidden #right{display:none}
  * ===================================================================== */
 
 /* ================= 常量 ================= */
-var APP_VERSION = '2.0.1';                 // 发版时请修改，并与钉钉群链接 ?v= 参数保持一致
+var APP_VERSION = '2.1.0';                 // 发版时请修改，并与钉钉群链接 ?v= 参数保持一致
 var BASE_SCALE = 60;                        // 100% 缩放时每米对应的像素
 var FLOOR_MARGIN = 32;                      // 画布内留白
 var FLOOR_BORDER = 3;                       // 地面边界墙线宽
@@ -649,6 +649,7 @@ var PRESETS = [
  * 数据来源：《集成电路学院公房面积地图》楼层图（教研楼/图书馆楼/光电所楼）
  * 尺寸 = 图纸面积 × 图纸比例长宽推算，四舍五入到 0.05m；104/105 为已合并的现行实验室 */
 var ROOM_PRESETS = [
+  ['超净间', 1, '洁净区（-3.900m · 方案二）', 770.0, 48.95, 15.73, '集成电路学院', null, null],
   ['教研楼', 1, '111-113', 77.82, 11.8, 6.6, '微电子学院'],
   ['教研楼', 1, '105', 22.74, 3.65, 6.25, '微电子学院'],
   ['教研楼', 1, '101-103', 51.48, 7.85, 6.55, '微电子学院'],
@@ -817,7 +818,8 @@ var LAYOUT_TEMPLATES = [
     {name:"实验台（辛倩）",type:'custom',x:6.36,y:1.36,w:1.36,d:0.75,rot:0,color:'#4C8DF6'}, {name:"实验台分光",type:'custom',x:4.92,y:3.18,w:1.36,d:0.72,rot:0,color:'#4C8DF6'}, {name:"李阳：干燥机",type:'custom',x:2.11,y:2.6,w:1.36,d:0.8,rot:0,color:'#F2A33C'},
     {name:"庄：3D打印",type:'custom',x:2.11,y:1.02,w:1.36,d:0.78,rot:0,color:'#F2A33C'}, {name:"服务器、 探针测试",type:'custom',x:4.22,y:3.18,w:1.36,d:0.84,rot:0,color:'#67B26F'}, {name:"王天宇",type:'custom',x:2.77,y:2.61,w:1.36,d:0.72,rot:0,color:'#F2A33C'},
     {name:"王天宇：",type:'custom',x:6.04,y:6.33,w:0.86,d:0.53,rot:0,color:'#F2A33C'}
-  ]}
+  ]},
+  {building:'超净间', floor:1, room:'洁净区（-3.900m）', version:'方案二', width:48.95, depth:15.73, columns:[], fixtures:[{kind:"partition",name:"洁净隔墙",x:13.85,y:15.73,w:6.8,d:0.05,rot:0},{kind:"partition",name:"洁净隔墙",x:21.65,y:15.73,w:6.8,d:0.05,rot:0},{kind:"partition",name:"洁净隔墙",x:45.05,y:15.73,w:6.8,d:0.05,rot:0},{kind:"partition",name:"洁净隔墙",x:13.85,y:15.49,w:7.2,d:0.05,rot:0},{kind:"partition",name:"洁净隔墙",x:21.67,y:15.44,w:7.15,d:0.05,rot:0},{kind:"partition",name:"洁净隔墙",x:27.59,y:15.49,w:3.38,d:0.05,rot:0},{kind:"partition",name:"洁净隔墙",x:32.06,y:15.44,w:1.97,d:0.05,rot:0},{kind:"partition",name:"洁净隔墙",x:36.05,y:15.49,w:4.81,d:0.05,rot:0},{kind:"partition",name:"洁净隔墙",x:44.91,y:15.44,w:5.27,d:0.05,rot:0},{kind:"partition",name:"洁净隔墙",x:48.19,y:15.13,w:1.28,d:0.05,rot:0},{kind:"partition",name:"洁净隔墙",x:14.6,y:13.98,w:1.8,d:0.05,rot:0},{kind:"partition",name:"洁净隔墙",x:22.43,y:13.98,w:11.34,d:0.05,rot:0},{kind:"partition",name:"洁净隔墙",x:34.77,y:13.98,w:7.37,d:0.05,rot:0},{kind:"partition",name:"洁净隔墙",x:41.5,y:13.98,w:1.88,d:0.05,rot:0},{kind:"partition",name:"洁净隔墙",x:10.32,y:12.58,w:1.25,d:0.05,rot:0},{kind:"partition",name:"洁净隔墙",x:11.8,y:5.28,w:3.0,d:0.05,rot:0},{kind:"partition",name:"洁净隔墙",x:37.05,y:0.12,w:1.4,d:0.05,rot:0},{kind:"partition",name:"洁净隔墙",x:9.65,y:11.18,w:2.71,d:0.05,rot:90},{kind:"partition",name:"洁净隔墙",x:10.25,y:3.25,w:6.83,d:0.05,rot:90},{kind:"partition",name:"洁净隔墙",x:13.65,y:11.86,w:4.14,d:0.05,rot:90},{kind:"partition",name:"洁净隔墙",x:13.85,y:1.23,w:2.7,d:0.05,rot:90},{kind:"partition",name:"洁净隔墙",x:16.25,y:2.31,w:4.85,d:0.05,rot:90},{kind:"partition",name:"洁净隔墙",x:25.2,y:6.06,w:11.74,d:0.05,rot:90},{kind:"partition",name:"洁净隔墙",x:27.05,y:9.86,w:4.04,d:0.05,rot:90},{kind:"partition",name:"洁净隔墙",x:27.0,y:3.27,w:6.78,d:0.05,rot:90},{kind:"partition",name:"洁净隔墙",x:36.3,y:6.3,w:12.83,d:0.05,rot:90},{kind:"partition",name:"洁净隔墙",x:37.75,y:6.86,w:11.7,d:0.05,rot:90},{kind:"partition",name:"洁净隔墙",x:42.44,y:13.04,w:4.8,d:0.05,rot:90},{kind:"partition",name:"洁净隔墙",x:47.55,y:12.24,w:6.41,d:0.05,rot:90},{kind:"partition",name:"洁净隔墙",x:47.55,y:4.33,w:1.8,d:0.05,rot:90},{kind:"partition",name:"洁净隔墙",x:47.5,y:0.76,w:1.75,d:0.05,rot:90},{kind:"partition",name:"洁净隔墙",x:48.6,y:9.32,w:1.55,d:0.05,rot:90},{kind:"partition",name:"洁净隔墙",x:48.6,y:6.01,w:1.55,d:0.05,rot:90},{kind:"partition",name:"洁净隔墙",x:48.83,y:12.16,w:5.94,d:0.05,rot:90},{kind:"partition",name:"洁净隔墙",x:48.83,y:3.16,w:5.94,d:0.05,rot:90}], devices:[{name:"PECVD",type:"custom",x:19.0,y:2.47,w:1.6,d:2.0,rot:0,color:"#4C8DF6"},{name:"溅射",type:"custom",x:28.87,y:3.48,w:1.55,d:1.5,rot:0,color:"#4C8DF6"},{name:"PLD",type:"custom",x:45.01,y:3.12,w:3.6,d:6.0,rot:0,color:"#4C8DF6"},{name:"溅射",type:"custom",x:28.84,y:1.15,w:1.55,d:1.5,rot:0,color:"#4C8DF6"},{name:"电子束",type:"custom",x:35.56,y:9.63,w:0.9,d:1.25,rot:0,color:"#4C8DF6"},{name:"热蒸发",type:"custom",x:35.66,y:11.18,w:0.6,d:0.88,rot:0,color:"#4C8DF6"},{name:"EBL",type:"custom",x:24.16,y:5.64,w:1.0,d:3.2,rot:0,color:"#4C8DF6"},{name:"PLD",type:"custom",x:34.28,y:1.6,w:2.4,d:0.95,rot:0,color:"#4C8DF6"},{name:"烘箱",type:"custom",x:12.36,y:3.92,w:0.57,d:0.47,rot:0,color:"#F2A33C"},{name:"SEM",type:"custom",x:23.48,y:1.08,w:0.8,d:2.7,rot:0,color:"#4C8DF6"},{name:"MOCVD",type:"custom",x:38.63,y:3.56,w:1.2,d:1.0,rot:0,color:"#4C8DF6"},{name:"电子束",type:"custom",x:38.79,y:9.68,w:1.2,d:3.6,rot:0,color:"#4C8DF6"},{name:"ICP",type:"custom",x:19.72,y:6.11,w:0.74,d:2.3,rot:0,color:"#4C8DF6"},{name:"管式炉",type:"custom",x:47.34,y:6.82,w:0.6,d:1.2,rot:0,color:"#F2A33C"},{name:"防潮柜",type:"custom",x:42.7,y:11.51,w:0.72,d:1.2,rot:0,color:"#4C8DF6"},{name:"通风橱",type:"custom",x:46.27,y:12.11,w:0.8,d:1.8,rot:0,color:"#F2A33C"},{name:"通风橱",type:"custom",x:10.45,y:3.83,w:1.2,d:2.05,rot:0,color:"#F2A33C"},{name:"通风橱",type:"custom",x:10.45,y:1.12,w:1.2,d:2.0,rot:0,color:"#F2A33C"},{name:"冰箱",type:"custom",x:15.47,y:3.92,w:0.5,d:0.5,rot:0,color:"#F2A33C"},{name:"纯水机",type:"custom",x:45.96,y:10.55,w:0.8,d:0.8,rot:0,color:"#4C8DF6"}]},
 ];
 
 /* ================= 工具函数 ================= */
@@ -1615,12 +1617,22 @@ function createLabFromTemplate(t) {
       rot: numIn(d.rot, 0, -180, 180), color: safeColor(d.color)
     });
   });
+  (t.fixtures || []).forEach(function (f) {
+    var fm = FIX_META[f.kind] || FIX_META.partition;
+    lab.fixtures.push({
+      id: uid(), kind: f.kind || 'partition', name: f.name || fm.name,
+      x: numIn(f.x, 0, -5, 300), y: numIn(f.y, 0, -5, 300),
+      w: numIn(f.w, 1, 0.2, 100), d: numIn(f.d, fm.th, 0.05, 5),
+      rot: numIn(f.rot, 0, -360, 360)
+    });
+  });
   lab.devices.forEach(function (d) { clampDevice(d, lab); });
+  lab.fixtures.forEach(function (f) { clampFixture(f, lab); });
   labs.push(lab);
   switchLab(lab.id, true);
   saveAll();
   recalc(); renderAll();
-  toast('已按模板「' + name + '」创建实验室（' + lab.devices.length + ' 台设备）');
+  toast('已按模板「' + name + '」创建实验室（' + lab.devices.length + ' 台设备' + (lab.fixtures.length ? '、' + lab.fixtures.length + ' 段隔墙' : '') + '）');
 }
 function exportTemplates() {
   var payload = {
